@@ -41,6 +41,14 @@
   .modal.on { display:flex; } .modal .kad { width:100%; max-width:900px; }
   .proof { max-width:100%; max-height:70vh; border:1px solid #e5e7eb; border-radius:10px; }
   .g2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; } @media (max-width:800px){ .g2 { grid-template-columns:1fr; } }
+  .chat { display:flex; flex-direction:column; gap:8px; height:50vh; overflow:auto; padding:8px; background:#f8fafc; border-radius:12px; }
+  .bub { max-width:80%; padding:8px 12px; border-radius:14px; font-size:14px; word-wrap:break-word; } .bub .tx { white-space:pre-wrap; }
+  .bub.pel { align-self:flex-start; background:#fff; border:1px solid #e5e7eb; } .bub.adm { align-self:flex-end; background:#ffedd5; }
+  .bub small { display:block; color:var(--k); font-size:11px; margin-top:3px; } .bub img { max-width:260px; max-height:260px; border-radius:8px; margin-top:6px; display:block; }
+  .thr { padding:8px; border-bottom:1px solid #eef0f4; cursor:pointer; } .thr:hover, .thr.on { background:#fff7ed; }
+  .mg { display:grid; grid-template-columns:300px 1fr; gap:14px; } @media (max-width:800px){ .mg { grid-template-columns:1fr; } }
+  .kred { border:1px dashed #9ca3af; border-radius:10px; padding:10px; break-inside:avoid; font-size:13px; }
+  @media print { body.cetak-kred > *:not(#mKred) { display:none !important; } body.cetak-kred #mKred { position:static; background:none; display:block; padding:0; } body.cetak-kred .noprint { display:none !important; } }
 </style><style>.pend { font-size:11px; color:#1d4ed8; } .syncok { color:#15803d; } .syncbad { color:#b91c1c; }</style>
 </head>
 <body>
@@ -67,13 +75,17 @@
     <div class="kad" onclick="keTab('pesanan','MENUNGGU_BAYARAN')"><b id="sTunggu">0</b><span>Menunggu bayaran pelajar</span></div>
     <div class="kad" onclick="keTab('stok')"><b id="sPra">0</b><span>Unit pratempah (stok bayangan)</span></div>
     <div class="kad"><b id="sJualan">RM 0</b><span>Jualan disahkan</span></div>
+    <div class="kad" onclick="keTab('mesej')"><b id="sMesej">0</b><span>💬 Mesej pelajar belum dibaca</span></div>
+    <div class="kad" onclick="keTab('hajat')"><b id="sHajat">0</b><span>🔔 Hajat pelajar (barang habis)</span></div>
   </div>
 
   <div class="tabs">
     <button class="tab on" data-t="pesanan">Pesanan</button>
     <button class="tab" data-t="stok">Stok</button>
     <button class="tab" data-t="alert">Alert <span class="badge" id="bAlert">0</span></button>
-    <button class="tab" data-t="pelajar">Pelajar</button>
+    <button class="tab" data-t="mesej">Mesej <span class="badge hidden" id="bMesej">0</span></button>
+    <button class="tab" data-t="hajat">Hajat</button>
+    <button class="tab" data-t="pelajar">Pelajar & akaun</button>
     <button class="tab" data-t="segerak">Segerak & QR</button>
     <button class="tab" data-t="admin">Admin & Backup</button>
   </div>
@@ -101,13 +113,37 @@
     <div class="row" style="margin-bottom:8px"><input id="sCari" placeholder="Cari produk / SKU" oninput="lukisStok()" style="flex:1">
       <label style="margin:0"><input type="checkbox" id="sHabis" onchange="lukisStok()"> Habis / rendah / pratempah sahaja</label></div>
     <div style="overflow:auto;max-height:65vh"><table>
-      <thead><tr><th>Produk</th><th>SKU</th><th>Harga</th><th>Stok</th><th>Boleh jual</th><th>Pratempah</th><th>Tambah / tolak stok</th></tr></thead>
+      <thead><tr><th>Produk</th><th>SKU</th><th>Harga</th><th>Stok</th><th>Boleh jual</th><th>Pratempah</th><th>Hajat</th><th>Tambah / tolak stok</th></tr></thead>
       <tbody id="tbStok"></tbody></table></div>
   </section>
 
   <section id="t-alert" class="kad hidden">
     <p class="muted">Alert ditutup secara automatik bila stok ditambah melebihi ambang.</p>
     <table><thead><tr><th>Masa</th><th>Item</th><th>Stok</th><th>Jenis</th><th></th></tr></thead><tbody id="tbAlert"></tbody></table>
+  </section>
+
+  <section id="t-mesej" class="kad hidden">
+    <div class="mg">
+      <div>
+        <div class="row" style="justify-content:space-between"><h4 style="margin:0">Peti masuk</h4>
+          <button class="b b-m" onclick="padamMesej(null)" title="Padam semua mesej semua pelajar">Padam semua sejarah</button></div>
+        <p class="muted">Satu thread bagi setiap pelajar. Mesej baru masuk dalam ±1 minit (melalui Google Drive).</p>
+        <div id="senaraiThread" style="max-height:60vh;overflow:auto"></div>
+      </div>
+      <div id="threadIsi"><p class="muted">Pilih pelajar di sebelah kiri.</p></div>
+    </div>
+  </section>
+
+  <section id="t-hajat" class="kad hidden">
+    <p class="muted">Barang yang habis dijual tetapi pelajar mahu. Bila stok ditambah (di sini atau dalam Sheet), pelajar dimaklumkan secara automatik dalam portal dan melalui emel MOE.
+      Hajat bukan tempahan — stok tidak diasingkan; gunakan jumlah di bawah untuk anggaran restock.</p>
+    <div style="overflow:auto;max-height:40vh"><table>
+      <thead><tr><th>Barang</th><th>SKU</th><th>Pelajar menunggu</th><th>Sudah dimaklumkan</th><th>Stok</th><th>Sejak</th><th></th></tr></thead>
+      <tbody id="tbHajat"></tbody></table></div>
+    <h4>Senarai pelajar</h4>
+    <div style="overflow:auto;max-height:35vh"><table>
+      <thead><tr><th>Barang</th><th>Pelajar</th><th>Kelas</th><th>Status</th><th>Sejak</th></tr></thead><tbody id="tbHajatPel"></tbody></table></div>
+    <p><a href="/eksport/hajat.csv"><button class="b b-k">Eksport hajat (CSV)</button></a></p>
   </section>
 
   <section id="t-pelajar" class="kad hidden">
@@ -124,9 +160,14 @@
         <div id="csvHasil" class="muted"></div>
       </div>
     </div>
+    <div class="kad" style="background:#f8fafc;margin-top:12px">
+      <b>Akaun log masuk pelajar (pilihan)</b> — untuk pelajar yang tidak dapat guna akaun DELIMa. Akaun hanya dicipta di sini oleh admin dan dipautkan kepada emel MOE pelajar.
+      Kata laluan dipaparkan <b>sekali sahaja</b> untuk dicetak; PC dan Google hanya menyimpan hash. Portal perlu <code>LOGIN_KATA_LALUAN = YA</code> dalam tab Tetapan (lihat panduan).
+      <div class="row" style="margin-top:8px"><button class="b b-o" onclick="janaPukal()">Jana akaun untuk semua pelajar dalam senarai ini yang belum ada akaun</button></div>
+    </div>
     <div id="tidakDaftar"></div>
     <div style="overflow:auto;max-height:55vh;margin-top:10px"><table>
-      <thead><tr><th>Emel MOE</th><th>Nama</th><th>MyKad</th><th>Kelas</th><th>Ting.</th><th>Aliran</th><th>Jantina</th><th>Kediaman</th><th>Pesanan</th><th></th></tr></thead>
+      <thead><tr><th>Emel MOE</th><th>Nama</th><th>MyKad</th><th>Kelas</th><th>Ting.</th><th>Aliran</th><th>Jantina</th><th>Kediaman</th><th>Pesanan</th><th>Akaun log masuk</th><th></th></tr></thead>
       <tbody id="tbPelajar"></tbody></table></div>
   </section>
 
@@ -194,6 +235,22 @@
   <p><button class="b b-o" onclick="simpanPelajar()">Simpan & sahkan</button></p>
 </div></div>
 
+<div class="modal" id="mSejarah"><div class="kad" id="mSejarahIsi"></div></div>
+<div class="modal" id="mAkaun"><div class="kad" style="max-width:520px">
+  <div class="row" style="justify-content:space-between"><h3 style="margin:0">Akaun log masuk pelajar</h3><button class="b b-k" onclick="tutup('mAkaun')">✕</button></div>
+  <p id="akNama"></p>
+  <label>Nama pengguna (kosong = jana automatik)</label><input id="akU" style="width:100%" placeholder="cth ahmad4821" autocapitalize="none">
+  <label>Kata laluan (kosong = jana rawak 10 aksara)</label><input id="akP" style="width:100%" placeholder="min 8 aksara, huruf + nombor" autocomplete="new-password">
+  <p class="muted">Selepas disimpan, kata laluan lama tidak lagi berfungsi dan sesi pelajar ditamatkan.</p>
+  <p><button class="b b-o" onclick="simpanAkaun()">Simpan & papar untuk dicetak</button> <button class="b b-m hidden" id="akNyah" onclick="nyahAkaun()">Nyahaktif akaun</button></p>
+</div></div>
+<div class="modal" id="mKred"><div class="kad">
+  <div class="row noprint" style="justify-content:space-between"><h3 style="margin:0">Akaun pelajar — salin / cetak SEKARANG</h3><button class="b b-k" onclick="tutupKred()">✕</button></div>
+  <p class="noprint ralat">Kata laluan ini tidak disimpan di mana-mana dan tidak boleh dipaparkan semula. Cetak atau muat turun sekarang, kemudian berikan kepada pelajar secara peribadi.</p>
+  <p class="noprint"><button class="b b-o" onclick="cetakKred()">🖨 Cetak slip</button> <button class="b b-k" onclick="csvKred()">⬇ Muat turun CSV</button></p>
+  <div id="kredIsi" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px"></div>
+</div></div>
+
 <div id="toast"></div>
 <script>
 let D = {}, STOK = [], PESANAN = [], PELAJAR = [], TDAFTAR = [];
@@ -246,7 +303,7 @@ function keTab(n, status) {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.t === n));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('hidden', s.id !== 't-' + n));
   if (status !== undefined) { $('fStatus').value = status; muatPesanan(); }
-  if (n === 'pelajar') muatPelajar(); if (n === 'admin') muatAdmin();
+  if (n === 'pelajar') muatPelajar(); if (n === 'admin') muatAdmin(); if (n === 'mesej') muatThread(); if (n === 'hajat') muatHajat();
 }
 
 async function muatSemua() {
@@ -255,6 +312,9 @@ async function muatSemua() {
   $('sSemak').textContent = k.perluSemak; $('sBungkus').textContent = k.perluBungkus; $('sAmbil').textContent = k.sediaAmbil;
   $('sTunggu').textContent = k.menungguBayaran; $('sPra').textContent = k.pratempah; $('sJualan').textContent = RM(k.jualanDisahkan);
   $('bAlert').textContent = d.alert.length;
+  $('sMesej').textContent = k.mesejBaru; $('bMesej').textContent = k.mesejBaru; $('bMesej').classList.toggle('hidden', !k.mesejBaru);
+  $('sHajat').textContent = k.hajat;
+  if (!$('t-mesej').classList.contains('hidden')) { muatThread(); if (THREAD) bukaThread(THREAD, true); }
   $('alertbar').classList.toggle('hidden', !d.alert.length);
   $('alertbar').innerHTML = `⚠ <b>${d.alert.length} item perlu restock:</b> ` + d.alert.slice(0, 12).map(a => `${esc(a.nama)} (${a.stok})`).join(', ') + (d.alert.length > 12 ? '…' : '');
   $('syncbar').classList.toggle('hidden', s.siap);
@@ -340,8 +400,9 @@ function lukisStok() {
       <td><b>${s.jejak_stok ? s.stok : '∞'}</b>${s.habis ? ' <span class="st st-DITOLAK">HABIS DIJUAL</span>' : ''}${s.menunggu ? `<div class="pend">⏳ ${s.menunggu > 0 ? '+' : ''}${s.menunggu} menunggu segerak</div>` : ''}</td>
       <td>${s.jejak_stok ? s.boleh : '—'}</td>
       <td>${s.pratempah ? `<b>${s.pratempah}</b> unit <button class="b b-k" onclick="tunai('${esc(s.sku)}')">Tunai</button>` : (s.benar_pratempah ? '0' : '<span class="muted">tidak dibenarkan</span>')}</td>
+      <td>${s.hajat ? `<b title="Pelajar menunggu restock">🔔 ${s.hajat}</b>` : ''}</td>
       <td>${s.jejak_stok ? `<input type="number" id="q-${esc(s.sku)}" placeholder="±" style="width:70px"> <button class="b b-h" onclick="tambahStok('${esc(s.sku)}')">Hantar</button>` : ''}</td></tr>`;
-  }).join('') || '<tr><td colspan="7" class="muted">Tiada data stok. Pastikan folder segerak betul.</td></tr>';
+  }).join('') || '<tr><td colspan="8" class="muted">Tiada data stok. Pastikan folder segerak betul.</td></tr>';
 }
 async function tambahStok(sku, qty) {
   qty = qty ?? Number($('q-' + sku).value);
@@ -364,8 +425,9 @@ async function muatPelajar() {
   $('tidakDaftar').innerHTML = TDAFTAR.length ? `<div class="alertbar" style="background:#fef3c7;color:#92400e;border-color:#fde68a;margin-top:12px">
     <b>${TDAFTAR.length} pembeli belum ada dalam pangkalan data PC:</b> ${TDAFTAR.map((t, i) => `<button class="b b-k" onclick="borangPelajar(TDAFTAR[${i}])">${esc(t.nama)} (${esc(t.kelas)})</button>`).join(' ')}</div>` : '';
   $('tbPelajar').innerHTML = PELAJAR.map((s, i) => `<tr><td>${esc(s.emel)}</td><td>${esc(s.nama)}</td><td>${esc(s.no_kp)}</td><td>${esc(s.kelas)}</td><td>${esc(s.tingkatan)}</td>
-    <td>${esc(s.aliran)}</td><td>${esc(s.jantina)}</td><td>${esc(s.kediaman)}</td><td>${s.bil_pesanan}</td>
-    <td><button class="b b-k" onclick="borangPelajar(PELAJAR[${i}])">Ubah</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted">Tiada pelajar. Import CSV dari senarai kelas.</td></tr>';
+    <td>${esc(s.aliran)}</td><td>${esc(s.jantina)}</td><td>${esc(s.kediaman)}</td><td>${s.bil_pesanan}${s.bil_hajat ? ` · 🔔${s.bil_hajat}` : ''}</td>
+    <td>${s.pengguna && s.akaun_aktif ? `<code>${esc(s.pengguna)}</code> ${s.akaun_di_portal ? '<span class="syncok" title="Aktif di portal">✓</span>' : '<span class="pend">⏳</span>'}` : '<span class="muted">—</span>'}</td>
+    <td><button class="b b-k" onclick="borangPelajar(PELAJAR[${i}])">Ubah</button><button class="b b-k" onclick="sejarah(PELAJAR[${i}].emel)">Sejarah</button><button class="b b-k" onclick="borangAkaun(PELAJAR[${i}])">Akaun</button></td></tr>`).join('') || '<tr><td colspan="11" class="muted">Tiada pelajar. Import CSV dari senarai kelas.</td></tr>';
 }
 function borangPelajar(p) {
   $('plEmel').value = p.emel || ''; $('plNama').value = p.nama || ''; $('plKp').value = p.no_kp || ''; $('plKelas').value = p.kelas || '';
@@ -381,6 +443,114 @@ async function importCsv() {
   const f = $('csvFail').files[0]; if (!f) return toast('Pilih fail CSV');
   const r = await api('/api/students/import', { method:'POST', body:{ csv: await f.text() } });
   if (r.ok) { $('csvHasil').innerHTML = `${r.diimport} pelajar diimport${r.dihantar ? ' dan dihantar ke portal' : ''}.` + (r.ralat.length ? '<br>' + r.ralat.map(esc).join('<br>') : ''); muatPelajar(); }
+}
+
+/* ---------- Profil pelajar: sejarah penuh ---------- */
+async function sejarah(emel) {
+  const r = await api('/api/students/' + encodeURIComponent(emel) + '/history'); if (!r.ok) return;
+  const p = r.pelajar || { emel };
+  const HJ = { MENUNGGU: 'Menunggu stok', DIMAKLUMKAN: 'Dimaklumkan (ada stok)' };
+  $('mSejarahIsi').innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(p.nama || emel)} <small class="muted">${esc(p.kelas || '')} · ${esc(emel)}</small></h3><button class="b b-k" onclick="tutup('mSejarah')">✕</button></div>
+    <p class="muted">Akaun log masuk: ${p.pengguna && p.akaun_aktif ? `<code>${esc(p.pengguna)}</code> (dikemas kini ${tarikh(p.akaun_dikemaskini)})` : 'tiada (DELIMa sahaja)'}</p>
+    <h4>Pesanan (${r.pesanan.length}) — termasuk yang ditolak / batal</h4>
+    <table><tr><th>Pesanan</th><th>Masa</th><th>Item</th><th>Jumlah</th><th>Status</th><th>Catatan</th></tr>
+    ${r.pesanan.map(o => `<tr><td><a href="#" onclick="tutup('mSejarah');keTab('pesanan');$('fCari').value='${esc(o.id)}';muatPesanan();return false">${esc(o.id)}</a></td><td>${tarikh(o.masa)}</td>
+      <td style="font-size:12px">${o.item.map(i => `${i.qty}× ${esc(i.nama)} ${esc(varian(i))}`).join('<br>')}</td><td>${RM(o.jumlah)}</td><td><span class="st st-${o.status}">${LABEL[o.status]}</span></td><td>${esc(o.catatan || '')}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Tiada pesanan.</td></tr>'}</table>
+    <h4>Hajat aktif (${r.hajat.length})</h4>
+    ${r.hajat.map(h => `<div>🔔 ${esc(h.nama)} <span class="muted">${esc(h.sku)} · ${HJ[h.status] || h.status} · sejak ${tarikh(h.masa)}</span></div>`).join('') || '<p class="muted">Tiada.</p>'}
+    <p><button class="b b-k" onclick="tutup('mSejarah');keTab('mesej');bukaThread('${esc(emel)}')">💬 Buka mesej pelajar ini</button></p>`;
+  $('mSejarah').classList.add('on');
+}
+
+/* ---------- Akaun log masuk pelajar ---------- */
+let AKAUN_PEL = null, KRED = [];
+function borangAkaun(p) {
+  AKAUN_PEL = p; $('akNama').innerHTML = `<b>${esc(p.nama)}</b> · ${esc(p.kelas)}<br><span class="muted">${esc(p.emel)}</span>`;
+  $('akU').value = p.pengguna || ''; $('akP').value = '';
+  $('akNyah').classList.toggle('hidden', !(p.pengguna && p.akaun_aktif));
+  $('mAkaun').classList.add('on');
+}
+async function simpanAkaun() {
+  const r = await api('/api/accounts/generate', { method:'POST', body:{ emel: AKAUN_PEL.emel, pengguna: $('akU').value.trim(), kataLaluan: $('akP').value, ganti: true } });
+  $('akP').value = '';
+  if (!r.ok) return;
+  tutup('mAkaun'); paparKred(r.kredensial, r.langkau); muatPelajar();
+}
+async function nyahAkaun() {
+  if (!confirm('Nyahaktifkan akaun log masuk ' + AKAUN_PEL.pengguna + '? Pelajar masih boleh guna DELIMa.')) return;
+  const r = await api('/api/accounts/disable', { method:'POST', body:{ emel: AKAUN_PEL.emel } });
+  if (r.ok) { toast('Akaun dinyahaktifkan (±1 minit di portal).'); tutup('mAkaun'); muatPelajar(); }
+}
+async function janaPukal() {
+  const calon = PELAJAR.filter(p => !(p.pengguna && p.akaun_aktif));
+  if (!calon.length) return toast('Semua pelajar dalam senarai ini sudah ada akaun.');
+  if (!confirm(`Jana akaun untuk ${calon.length} pelajar? Kata laluan akan dipaparkan sekali sahaja untuk dicetak.`)) return;
+  const r = await api('/api/accounts/generate', { method:'POST', body:{ emel: calon.map(p => p.emel) } });
+  if (r.ok) { paparKred(r.kredensial, r.langkau); muatPelajar(); }
+}
+function paparKred(k, langkau) {
+  KRED = k || [];
+  $('kredIsi').innerHTML = KRED.map(x => `<div class="kred"><b>${esc(SEKOLAH.namaPendek || 'Koperasi')} — Portal Pelajar</b><br>${esc(x.nama)} · ${esc(x.kelas)}<br>
+    Nama pengguna: <b style="font-size:15px">${esc(x.pengguna)}</b><br>Kata laluan: <b style="font-size:15px;font-family:monospace">${esc(x.kataLaluan)}</b><br>
+    <span class="muted">Untuk digunakan jika tidak dapat log masuk dengan DELIMa (${esc(x.emel)}). Jangan kongsi.</span></div>`).join('')
+    + (langkau && langkau.length ? `<div class="muted noprint" style="grid-column:1/-1">Dilangkau: ${langkau.map(esc).join('; ')}</div>` : '');
+  $('mKred').classList.add('on');
+}
+function cetakKred() { document.body.classList.add('cetak-kred'); window.print(); document.body.classList.remove('cetak-kred'); }
+function csvKred() {
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const csv = '\ufeffemel,nama,kelas,pengguna,kata_laluan\r\n' + KRED.map(x => [x.emel, x.nama, x.kelas, x.pengguna, x.kataLaluan].map(q).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'akaun-pelajar-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+}
+function tutupKred() { if (confirm('Tutup? Kata laluan tidak boleh dipaparkan semula.')) { KRED = []; $('kredIsi').innerHTML = ''; tutup('mKred'); } }
+
+/* ---------- Mesej ---------- */
+let THREAD = null, THREADS = [];
+async function muatThread() {
+  const r = await api('/api/messages'); if (!r.ok) return; THREADS = r.thread;
+  $('senaraiThread').innerHTML = THREADS.map((t, i) => `<div class="thr ${t.emel === THREAD ? 'on' : ''}" onclick="bukaThread(THREADS[${i}].emel)">
+    <b>${esc(t.nama || t.emel)}</b>${t.baru ? ` <span class="badge">${t.baru}</span>` : ''} <span class="muted">${esc(t.kelas || '')}</span>
+    <div class="muted">${tarikh(t.terakhir)} · ${esc(String(t.petikan || '📎 gambar').slice(0, 60))}</div></div>`).join('') || '<p class="muted">Tiada mesej.</p>';
+}
+async function bukaThread(emel, senyap) {
+  THREAD = emel;
+  const draf = $('balasTeks') ? $('balasTeks').value : '';
+  const r = await api('/api/messages/' + encodeURIComponent(emel)); if (!r.ok) return;
+  const p = r.pelajar || {};
+  const url = f => window.KOP_URL_LAMPIRAN ? window.KOP_URL_LAMPIRAN(f) : '/api/messages/attachment/' + encodeURIComponent(f);
+  $('threadIsi').innerHTML = `<div class="row" style="justify-content:space-between"><div><b>${esc(p.nama || emel)}</b> <span class="muted">${esc(p.kelas || '')} · ${esc(emel)}</span></div>
+      <div><button class="b b-k" onclick="sejarah('${esc(emel)}')">Sejarah pesanan</button><button class="b b-m" onclick="padamMesej('${esc(emel)}')">Padam sejarah pelajar ini</button></div></div>
+    <div class="chat" id="adChat">${r.mesej.map(m => `<div class="bub ${m.dari === 'ADMIN' ? 'adm' : 'pel'}"><span class="tx">${esc(m.teks)}</span>
+      ${m.lampiran ? `<a href="${url(m.lampiran)}" target="_blank"><img src="${url(m.lampiran)}" alt="Gambar belum dimuat turun"></a>` : ''}
+      <small>${m.dari === 'ADMIN' ? esc(m.oleh.replace(/^PC:/, '')) + ' · ' : ''}${tarikh(m.masa)}${m.dari === 'ADMIN' && m.dibaca ? ' · ✓ dibaca' : ''}</small></div>`).join('')}
+    ${r.menunggu.map(m => `<div class="bub adm" style="opacity:.6"><span class="tx">${esc(m.teks)}</span><small>⏳ sedang dihantar (±1 minit)</small></div>`).join('')}</div>
+    <textarea id="balasTeks" rows="3" style="width:100%;margin-top:8px" placeholder="Tulis balasan…"></textarea>
+    <p><button class="b b-o" onclick="balas()">Hantar balasan</button></p>`;
+  $('balasTeks').value = draf;
+  $('adChat').scrollTop = 1e9;
+  if (!senyap) muatThread();
+}
+async function balas() {
+  const teks = $('balasTeks').value.trim(); if (!teks) return;
+  const r = await api('/api/messages/' + encodeURIComponent(THREAD) + '/reply', { method:'POST', body:{ teks } });
+  if (r.ok) { $('balasTeks').value = ''; bukaThread(THREAD); }
+}
+async function padamMesej(emel) {
+  const s = emel ? 'Padam SEMUA mesej dan gambar dengan ' + emel + '?' : 'Padam SEMUA mesej SEMUA pelajar? Tidak boleh dibatalkan.';
+  if (!confirm(s)) return;
+  const r = await api('/api/messages/clear', { method:'POST', body: emel ? { emel } : { semua: true } });
+  if (r.ok) { toast('Sejarah mesej dipadam (di Google dalam ±1 minit).'); THREAD = null; $('threadIsi').innerHTML = '<p class="muted">Pilih pelajar di sebelah kiri.</p>'; muatThread(); }
+}
+
+/* ---------- Hajat ---------- */
+async function muatHajat() {
+  const r = await api('/api/wishlist'); if (!r.ok) return;
+  $('tbHajat').innerHTML = r.hajat.map(h => `<tr><td><b>${esc(h.nama)}</b></td><td>${esc(h.sku)}</td><td><b>${h.bil - h.dimaklumkan}</b></td><td>${h.dimaklumkan}</td>
+    <td>${h.stok ?? '-'}</td><td>${tarikh(h.sejak)}</td><td><button class="b b-h" onclick="restock('${esc(h.sku)}')">Tambah stok</button></td></tr>`).join('')
+    || '<tr><td colspan="7" class="muted">Tiada hajat.</td></tr>';
+  $('tbHajatPel').innerHTML = r.senarai.map(h => `<tr><td>${esc(h.nama)}</td><td>${esc(h.pelajar || h.emel)}</td><td>${esc(h.kelas || '')}</td>
+    <td>${h.status === 'DIMAKLUMKAN' ? '<span class="st st-DISAHKAN">Dimaklumkan</span>' : 'Menunggu'}</td><td>${tarikh(h.masa)}</td></tr>`).join('');
 }
 
 /* ---------- Segerak, QR, admin ---------- */

@@ -23,6 +23,10 @@
       item, pelajar: KopDemo.pc().pelajar.find(p => p.emel === o.Emel) || null, statusMenunggu: [],
     };
   }
+  const jadual = (G, n) => (G.sheet_(n) ? G.bacaJadual_(G.sheet_(n)) : []);
+  const hajatAktif = G => jadual(G, 'Hajat').filter(h => h.Status === 'MENUNGGU' || h.Status === 'DIMAKLUMKAN');
+  const dibacaAdmin = () => (KopDemo.pc().mesejDibaca = KopDemo.pc().mesejDibaca || {});
+  const mesejBaruAdmin = (G, emel) => jadual(G, 'Mesej').filter(m => m.Dari === 'PELAJAR' && (!emel || m.Emel === emel) && iso(m.Masa) > (dibacaAdmin()[m.Emel] || '')).length;
   function ambang(G) { const n = Number(G.tetapan_('AMBANG_HABIS')); return isNaN(n) ? 2 : n; }
   function stokPC(G) {
     const a = ambang(G);
@@ -30,7 +34,7 @@
       sku: s.SKU, produk_id: s.ProdukID, tingkatan: s.Tingkatan, kategori: s.Kategori, nama: s.Nama, jantina: s.Jantina, saiz: s.Saiz,
       harga: s.Harga, stok: s.Stok, pratempah: s.Pratempah, benar_pratempah: s.BenarPratempah === 'YA' ? 1 : 0, jejak_stok: s.JejakStok === 'YA' ? 1 : 0,
       aktif: s.Aktif === 'YA' ? 1 : 0, susunan: i, boleh: s.JejakStok === 'YA' ? Math.max(0, s.Stok - a) : null,
-      habis: s.JejakStok === 'YA' && s.Stok <= a, menunggu: 0,
+      habis: s.JejakStok === 'YA' && s.Stok <= a, menunggu: 0, hajat: hajatAktif(G).filter(h => h.SKU === s.SKU && h.Status === 'MENUNGGU').length,
     }));
   }
   function parseCsv(text) {
@@ -66,7 +70,8 @@
         return {
           kiraan: { menungguBayaran: c('MENUNGGU_BAYARAN'), perluSemak: c('BAYARAN_DIHANTAR'), perluBungkus: c('DISAHKAN'), sediaAmbil: c('DIBUNGKUS'),
             jualanDisahkan: P.filter(o => ['DISAHKAN', 'DIBUNGKUS', 'DIAMBIL'].includes(o.Status)).reduce((a, o) => a + Number(o.Jumlah), 0),
-            pratempah: G.bacaStok_().reduce((a, s) => a + s.Pratempah, 0), pelajar: KopDemo.pc().pelajar.length },
+            pratempah: G.bacaStok_().reduce((a, s) => a + s.Pratempah, 0), pelajar: KopDemo.pc().pelajar.length,
+            hajat: hajatAktif(G).length, mesejBaru: mesejBaruAdmin(G) },
           alert: G.bacaJadual_(G.sheet_('Alert')).filter(a => a.Status === 'BARU').map(a => ({ sku: a.SKU, masa: iso(a.Masa), nama: a.Nama, stok: a.Stok, jenis: a.Jenis })).reverse(),
           sync: { siap: true, folder: '(demo dalam pelayar — dalam sistem sebenar: folder Google Drive Koperasi-Sync)', syncTerakhir: new Date().toISOString(),
             stokDikemaskini: new Date().toISOString(), sheetUrl: 'sheet.html', arahanMenunggu: 0, arahanGagal: [] },
@@ -97,7 +102,8 @@
         const tidak = {};
         P.filter(o => !daftar.has(o.Emel)).forEach(o => { (tidak[o.Emel] ||= { emel: o.Emel, nama: o.NamaPelajar, kelas: o.Kelas, tingkatan: o.Tingkatan, bil: 0 }).bil++; });
         return { pelajar: pl.filter(p => !cari || [p.emel, p.nama, p.kelas, p.no_kp].join(' ').toLowerCase().includes(cari))
-          .map(p => ({ ...p, bil_pesanan: P.filter(o => o.Emel === p.emel).length })), tidakBerdaftar: Object.values(tidak) };
+          .map(p => ({ ...p, bil_pesanan: P.filter(o => o.Emel === p.emel).length, bil_hajat: hajatAktif(G).filter(h => h.Emel === p.emel).length,
+            akaun_di_portal: p.akaun_aktif ? 1 : 0 })), tidakBerdaftar: Object.values(tidak) };
       });
     }],
     ['PUT', /^\/api\/students\/([^/]+)$/, (m, b) => {
@@ -131,6 +137,91 @@
         if (emels.length) KopDemo.hantarPelajar(a, emels);
       });
       return { diimport: emels.length, ralat, dihantar: emels.length > 0 };
+    }],
+    ['GET', /^\/api\/students\/([^/]+)\/history$/, m => {
+      need();
+      const emel = decodeURIComponent(m[1]).toLowerCase();
+      return KopDemo.run('', G => ({
+        pelajar: KopDemo.pc().pelajar.find(p => p.emel === emel) || null,
+        pesanan: G.bacaPesanan_().filter(o => o.Emel === emel).map(o => pesananPC(G, o)).reverse(),
+        hajat: hajatAktif(G).filter(h => h.Emel === emel).map(h => ({ sku: h.SKU, nama: h.Nama, status: h.Status, masa: iso(h.Masa) })),
+      }));
+    }],
+    ['GET', /^\/api\/wishlist$/, () => {
+      need();
+      return KopDemo.run('', G => {
+        const H = hajatAktif(G), stok = {}, ikut = {};
+        G.bacaStok_().forEach(s => { stok[s.SKU] = s.Stok; });
+        H.forEach(h => { const x = ikut[h.SKU] ||= { sku: h.SKU, nama: h.Nama, bil: 0, dimaklumkan: 0, stok: stok[h.SKU], sejak: iso(h.Masa) }; x.bil++; if (h.Status === 'DIMAKLUMKAN') x.dimaklumkan++; });
+        return { hajat: Object.values(ikut).sort((a, b) => b.bil - a.bil), senarai: H.map(h => {
+          const p = KopDemo.pc().pelajar.find(x => x.emel === h.Emel) || {};
+          return { sku: h.SKU, nama: h.Nama, emel: h.Emel, status: h.Status, masa: iso(h.Masa), pelajar: p.nama, kelas: p.kelas };
+        }) };
+      });
+    }],
+    ['GET', /^\/api\/messages$/, () => {
+      need();
+      return KopDemo.run('', G => {
+        const M = jadual(G, 'Mesej'), t = {};
+        M.forEach(x => {
+          const p = KopDemo.pc().pelajar.find(y => y.emel === x.Emel) || {};
+          const r = t[x.Emel] ||= { emel: x.Emel, nama: p.nama, kelas: p.kelas, bil: 0, baru: 0, terakhir: '', petikan: '' };
+          r.bil++; r.terakhir = iso(x.Masa); r.petikan = x.Teks;
+          if (x.Dari === 'PELAJAR' && iso(x.Masa) > (dibacaAdmin()[x.Emel] || '')) r.baru++;
+        });
+        return { thread: Object.values(t).sort((a, b) => (b.baru > 0) - (a.baru > 0) || (a.terakhir < b.terakhir ? 1 : -1)) };
+      });
+    }],
+    ['GET', /^\/api\/messages\/([^/]+)$/, m => {
+      need();
+      const emel = decodeURIComponent(m[1]).toLowerCase();
+      return KopDemo.run('', G => {
+        dibacaAdmin()[emel] = new Date().toISOString();
+        return { pelajar: KopDemo.pc().pelajar.find(p => p.emel === emel) || null, menunggu: [],
+          mesej: jadual(G, 'Mesej').filter(x => x.Emel === emel).map(x => ({ id: x.ID, masa: iso(x.Masa), dari: x.Dari, oleh: x.Oleh, teks: x.Teks, lampiran: x.Lampiran, dibaca: iso(x.Dibaca) })) };
+      });
+    }],
+    ['POST', /^\/api\/messages\/clear$/, (m, b) => {
+      arahan(b.semua === true ? { jenis: 'PADAM_MESEJ', semua: true } : { jenis: 'PADAM_MESEJ', emel: [String(b.emel).toLowerCase()] });
+      return { arahan: 'demo' };
+    }],
+    ['POST', /^\/api\/messages\/([^/]+)\/reply$/, (m, b) => {
+      const teks = String(b.teks || '').trim(); if (!teks) throw new Ralat('Tulis balasan.');
+      arahan({ jenis: 'MESEJ', emel: decodeURIComponent(m[1]).toLowerCase(), teks }); return { arahan: 'demo' };
+    }],
+    ['POST', /^\/api\/accounts\/generate$/, (m, b) => {
+      need();
+      const satu = typeof b.emel === 'string', emels = satu ? [b.emel] : b.emel || [];
+      const HURUF = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', rnd = (set, n) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join('');
+      if (satu && b.kataLaluan && (String(b.kataLaluan).length < 8 || !/[a-zA-Z]/.test(b.kataLaluan) || !/\d/.test(b.kataLaluan))) throw new Ralat('Kata laluan mesti 8–64 aksara, ada huruf dan nombor.');
+      if (satu && b.pengguna && !/^[a-z0-9._-]{3,40}$/.test(String(b.pengguna).toLowerCase())) throw new Ralat('Nama pengguna: 3–40 aksara, huruf kecil/nombor/titik/sengkang sahaja.');
+      return KopDemo.run('', () => {
+        const pl = KopDemo.pc().pelajar, kred = [], langkau = [], senarai = [];
+        for (const emel of emels) {
+          const p = pl.find(x => x.emel === emel);
+          if (!p) { langkau.push(emel + ': tiada dalam pangkalan data'); continue; }
+          if (p.pengguna && p.akaun_aktif && !b.ganti) { langkau.push(emel + ': sudah ada akaun'); continue; }
+          const u = satu && b.pengguna ? String(b.pengguna).toLowerCase() : (String(p.nama).toLowerCase().replace(/[^a-z\s]/g, '').trim().split(/\s+/)[0] || 'pelajar').slice(0, 10) + rnd('23456789', 4);
+          if (pl.some(x => x !== p && x.pengguna === u)) throw new Ralat('Nama pengguna sudah digunakan pelajar lain.');
+          let kl = satu && b.kataLaluan ? String(b.kataLaluan) : '';
+          while (!kl || !/\d/.test(kl) || !/[a-zA-Z]/.test(kl)) kl = rnd(HURUF, 10);
+          senarai.push(KopDemo.akaunHash(emel, u, kl));
+          p.pengguna = u; p.akaun_aktif = 1;
+          kred.push({ emel, nama: p.nama, kelas: p.kelas, pengguna: u, kataLaluan: kl });
+        }
+        if (senarai.length) KopDemo.arahan({ jenis: 'AKAUN', senarai }, need());
+        return { kredensial: kred, langkau };
+      });
+    }],
+    ['POST', /^\/api\/accounts\/disable$/, (m, b) => {
+      need();
+      KopDemo.run('', () => {
+        const p = KopDemo.pc().pelajar.find(x => x.emel === b.emel);
+        if (!p || !p.pengguna) throw new Ralat('Pelajar ini tiada akaun.');
+        KopDemo.arahan({ jenis: 'AKAUN', senarai: [{ emel: p.emel, pengguna: p.pengguna, aktif: false }] }, need());
+        p.akaun_aktif = 0;
+      });
+      return {};
     }],
     ['POST', /^\/api\/test-qr$/, (m, b) => {
       need();
@@ -195,6 +286,15 @@
     return URL.createObjectURL(new Blob([arr], { type: f.mime }));
   };
 
+  /* Lampiran mesej dari "Drive" demo -> URL blob */
+  window.KOP_URL_LAMPIRAN = nama => {
+    const f = KopDemo.fileB64(nama);
+    if (!f || !f.b64) return '';
+    const bin = atob(f.b64), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([arr], { type: f.mime }));
+  };
+
   /* Pautan /slip/ID dan /eksport/x.csv */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const RM = n => 'RM ' + Number(n || 0).toFixed(2);
@@ -220,6 +320,7 @@ ${o.item.map(i => `<tr><td><input type="checkbox"></td><td>${esc(i.nama)} <b>${e
       if (name === 'pelajar') return KopDemo.pc().pelajar;
       if (name === 'item_pesanan') return G.bacaPesanan_().flatMap(o => JSON.parse(o.ItemJSON || '[]').map(i => ({ id: o.ID, status: o.Status, nama: o.NamaPelajar, kelas: o.Kelas, sku: i.sku, item: i.nama, jantina: i.jantina, saiz: i.saiz, qty: i.qty, pratempah: i.pratempah, harga: i.harga })));
       if (name === 'arahan') return KopDemo.pc().arahan;
+      if (name === 'hajat') return hajatAktif(G).map(h => ({ sku: h.SKU, item: h.Nama, status: h.Status, masa: iso(h.Masa), emel: h.Emel }));
       return G.bacaPesanan_().map(o => { const p = pesananPC(G, o); delete p.item; delete p.pelajar; delete p.statusMenunggu; return p; });
     });
     if (!rows.length) return alert('Tiada data');

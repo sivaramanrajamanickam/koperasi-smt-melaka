@@ -38,6 +38,12 @@ function importPesanan() {
     WHERE excluded.versi > pesanan.versi`);
   for (const f of fs.readdirSync(masuk)) {
     const p = path.join(masuk, f);
+    if (/^LAMPIRAN_M[A-Z0-9]+\.(jpg|png|webp)$/.test(f)) {
+      const dest = path.join(cfg.DATA_DIR, 'lampiran', f);
+      if (!fs.existsSync(dest)) { try { fs.copyFileSync(p, dest); } catch { /* belum siap */ } }
+      continue;
+    }
+    if (/^MESEJ_.+\.json$/.test(f)) { importMesej(p, f); continue; }
     if (/_resit_/.test(f)) {
       const dest = path.join(cfg.DATA_DIR, 'resit', path.basename(f));
       if (!fs.existsSync(dest)) { try { fs.copyFileSync(p, dest); } catch { /* belum dimuat turun sepenuhnya */ } }
@@ -58,6 +64,43 @@ function importPesanan() {
   return n;
 }
 
+/** Satu thread mesej pelajar (ditulis Apps Script) -> jadual mesej */
+function importMesej(p, f) {
+  const st = fs.statSync(p), key = 'mtime:' + f;
+  if (getMeta(key) === String(st.mtimeMs)) return;
+  const t = readJson(p);
+  if (!t || !t.emel || !Array.isArray(t.mesej)) return;
+  const emel = String(t.emel).toLowerCase();
+  tx(() => {
+    db.prepare('DELETE FROM mesej WHERE emel = ?').run(emel);
+    const ins = db.prepare('INSERT OR REPLACE INTO mesej VALUES (?,?,?,?,?,?,?,?)');
+    for (const m of t.mesej) ins.run(String(m.id), emel, m.masa, m.dari, m.oleh || '', m.teks || '', m.lampiran || '', m.dibaca || '');
+    db.prepare(`INSERT INTO mesej_thread(emel, nama, kelas) VALUES (?,?,?)
+      ON CONFLICT(emel) DO UPDATE SET nama = excluded.nama, kelas = excluded.kelas`).run(emel, t.nama || '', t.kelas || '');
+  });
+  setMeta(key, st.mtimeMs);
+}
+
+/** Admin balas mesej pelajar */
+function balasMesej(oleh, emel, teks) {
+  emel = String(emel || '').toLowerCase(); teks = String(teks || '').trim();
+  if (!emel || !teks) throw new UserError('Tulis balasan.');
+  if (teks.length > 3000) throw new UserError('Balasan terlalu panjang (maks 3000 aksara).');
+  return hantarArahan(oleh, { jenis: 'MESEJ', emel, teks });
+}
+
+/** Padam sejarah mesej: emels = [..] atau null (semua). Dipadam di PC serta-merta, dan di Google dalam ±1 minit */
+function padamMesej(oleh, emels) {
+  const rows = emels ? db.prepare(`SELECT * FROM mesej WHERE emel IN (${emels.map(() => '?').join(',')})`).all(...emels) : db.prepare('SELECT * FROM mesej').all();
+  const fail = hantarArahan(oleh, emels ? { jenis: 'PADAM_MESEJ', emel: emels } : { jenis: 'PADAM_MESEJ', semua: true });
+  tx(() => {
+    if (emels) for (const e of emels) { db.prepare('DELETE FROM mesej WHERE emel = ?').run(e); db.prepare('DELETE FROM mesej_thread WHERE emel = ?').run(e); }
+    else db.exec('DELETE FROM mesej; DELETE FROM mesej_thread;');
+  });
+  for (const m of rows) if (m.lampiran) { try { fs.unlinkSync(path.join(cfg.DATA_DIR, 'lampiran', path.basename(m.lampiran))); } catch { /* tiada */ } }
+  return fail;
+}
+
 function importStok() {
   const p = path.join(cfg.SYNC_DIR, 'stok.json');
   if (!fs.existsSync(p)) return false;
@@ -66,12 +109,19 @@ function importStok() {
   const s = readJson(p);
   if (!s || !Array.isArray(s.stok)) return false;
   tx(() => {
-    db.exec('DELETE FROM stok; DELETE FROM alert;');
+    db.exec('DELETE FROM stok; DELETE FROM alert; DELETE FROM hajat;');
     const ins = db.prepare('INSERT INTO stok VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
     s.stok.forEach((x, i) => ins.run(x.sku, x.produkId, x.tingkatan, x.kategori, x.nama, x.jantina || '', x.saiz || '', Number(x.harga) || 0,
       Number(x.stok) || 0, Number(x.pratempah) || 0, x.benarPratempah ? 1 : 0, x.jejakStok ? 1 : 0, x.aktif ? 1 : 0, i));
     const insA = db.prepare('INSERT INTO alert VALUES (?,?,?,?,?)');
     for (const a of s.alert || []) insA.run(a.sku, a.masa, a.nama, Number(a.stok) || 0, a.jenis);
+    const insH = db.prepare('INSERT OR REPLACE INTO hajat VALUES (?,?,?,?,?,?)');
+    for (const h of s.hajat || []) insH.run(String(h.id), h.masa, String(h.emel || '').toLowerCase(), h.sku, h.nama, h.status);
+    if (Array.isArray(s.akaun)) {
+      db.exec('UPDATE pelajar SET akaun_di_portal = 0');
+      const up = db.prepare('UPDATE pelajar SET akaun_di_portal = 1 WHERE emel = ? AND pengguna = ?');
+      for (const a of s.akaun) up.run(String(a.emel || '').toLowerCase(), String(a.pengguna || '').toLowerCase());
+    }
   });
   setMeta('ambang', s.ambang);
   setMeta('sheetUrl', s.sheetUrl || '');
@@ -91,12 +141,15 @@ function importHasil() {
     const r = readJson(path.join(h, f));
     if (!r) continue;
     db.prepare('UPDATE arahan SET status = ?, ralat = ?, selesai_pada = ? WHERE fail = ?')
-      .run(r.ok ? 'SELESAI' : 'GAGAL', r.ok ? null : r.ralat, now(), f);
+      .run(r.ok ? 'SELESAI' : 'GAGAL', r.ok ? (Array.isArray(r.ralat) && r.ralat.length ? r.ralat.join('; ') : null) : String(r.ralat), now(), f);
     try { fs.unlinkSync(path.join(h, f)); } catch { /* abaikan */ }
     n++;
   }
   return n;
 }
+
+/** Hash kata laluan tidak disimpan dalam log PC */
+const ringkas = a => (a.jenis === 'AKAUN' ? { jenis: 'AKAUN', senarai: a.senarai.map(x => ({ emel: x.emel, pengguna: x.pengguna, aktif: x.aktif !== false })) } : a);
 
 /** Tulis arahan untuk Apps Script. Diproses dalam ~1 minit selepas Drive menyegerak. */
 function hantarArahan(oleh, arahan) {
@@ -107,8 +160,8 @@ function hantarArahan(oleh, arahan) {
   fs.writeFileSync(tmp, JSON.stringify(data));
   fs.renameSync(tmp, path.join(dir('keluar'), fail)); // tulis atomik supaya Drive tidak naikkan fail separa
   db.prepare('INSERT INTO arahan(fail, masa, oleh, jenis, butiran) VALUES (?,?,?,?,?)')
-    .run(fail, now(), oleh, arahan.jenis, JSON.stringify(arahan));
-  audit(oleh, 'ARAHAN_' + arahan.jenis, arahan);
+    .run(fail, now(), oleh, arahan.jenis, JSON.stringify(ringkas(arahan)));
+  audit(oleh, 'ARAHAN_' + arahan.jenis, ringkas(arahan));
   return fail;
 }
 
@@ -139,6 +192,11 @@ function hantarPelajar(oleh, emels) {
   return fail;
 }
 
+/** Cipta / tukar kata laluan / nyahaktif akaun log masuk pelajar. senarai: [{emel, pengguna, hash, garam, iterasi} | {emel, pengguna, aktif:false}] */
+function hantarAkaun(oleh, senarai) {
+  return hantarArahan(oleh, { jenis: 'AKAUN', senarai });
+}
+
 function runOnce() {
   if (!syncReady()) return { siap: false };
   const pesanan = importPesanan();
@@ -157,4 +215,4 @@ function status() {
   };
 }
 
-module.exports = { UserError, syncReady, runOnce, status, hantarArahan, tukarStatus, ubahStok, hantarPelajar, importPesanan, importStok, importHasil };
+module.exports = { UserError, syncReady, runOnce, status, hantarArahan, hantarAkaun, balasMesej, padamMesej, importMesej, tukarStatus, ubahStok, hantarPelajar, importPesanan, importStok, importHasil };

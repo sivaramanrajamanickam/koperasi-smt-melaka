@@ -4,6 +4,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const crypto = require('node:crypto');
+const sb = buf => Array.from(buf).map(b => (b > 127 ? b - 256 : b));
+const toBuf = x => (typeof x === 'string' ? Buffer.from(x, 'utf8') : Buffer.from(x.map(b => b & 0xff)));
 
 function makeSheet(name) {
   const rows = [];
@@ -12,6 +15,7 @@ function makeSheet(name) {
     getName: () => name,
     getLastRow: () => rows.length,
     appendRow: r => { rows.push(r.slice()); },
+    deleteRow: i => { rows.splice(i - 1, 1); },
     setFrozenRows() {},
     getDataRange: () => sh.getRange(1, 1, Math.max(rows.length, 1), Math.max(1, ...rows.map(r => r.length))),
     getRange(r, c, nr = 1, nc = 1) {
@@ -21,6 +25,7 @@ function makeSheet(name) {
           const v = (rows[r - 1 + i] || [])[c - 1 + j]; return v === undefined ? '' : v; })),
         setValues: vals => { vals.forEach((row, i) => { rows[r - 1 + i] ||= []; row.forEach((v, j) => { rows[r - 1 + i][c - 1 + j] = v; }); }); return rg; },
         setValue: v => rg.setValues([[v]]),
+        clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (rows[r - 1 + i]) rows[r - 1 + i][c - 1 + j] = ''; return rg; },
         setFontWeight: () => rg, setBackground: () => rg,
       };
       return rg;
@@ -57,7 +62,8 @@ function makeDrive(rootDir) {
     return {
       getName: () => path.basename(p),
       setContent: t => fs.writeFileSync(p, t),
-      getBlob: () => ({ getDataAsString: () => fs.readFileSync(p, 'utf8') }),
+      getBlob: () => ({ getDataAsString: () => fs.readFileSync(p, 'utf8'), getBytes: () => sb(fs.readFileSync(p)), getContentType: () => 'image/png' }),
+      setTrashed: () => fs.unlinkSync(p),
       moveTo: folder => { fs.renameSync(p, path.join(folder._dir, path.basename(p))); },
     };
   }
@@ -79,12 +85,17 @@ function load(files, { syncRoot, userEmail }) {
       getUrl: () => ctx.__sheetUrl || 'https://docs.google.com/spreadsheets/d/UJIAN',
     }) },
     DriveApp: makeDrive(syncRoot),
-    CacheService: { getScriptCache: () => ({ get: k => cache.get(k) || null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
+    CacheService: { getScriptCache: () => ({ get: k => cache.get(k) || null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k),
+      putAll: (o) => { for (const k in o) cache.set(k, o[k]); } }) },
+    MailApp: { getRemainingDailyQuota: () => 100, sendEmail: m => ctx.__emel.push(m) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
-    Session: { getActiveUser: () => ({ getEmail: () => ctx.__user }) },
-    ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
+    Session: { getActiveUser: () => ({ getEmail: () => ctx.__user }), getEffectiveUser: () => ({ getEmail: () => 'pemilik@moe-dl.edu.my' }) },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/UJIAN/exec' }), getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
     HtmlService: {},
     Utilities: {
+      getUuid: () => crypto.randomUUID(),
+      computeHmacSha256Signature: (v, k) => sb(crypto.createHmac('sha256', toBuf(k)).update(toBuf(v)).digest()),
+      base64Encode: b => toBuf(b).toString('base64'),
       base64Decode: s => Array.from(Buffer.from(s, 'base64')).map(b => (b > 127 ? b - 256 : b)),
       formatDate: (d, tz, f) => {
         const t = new Date(d.getTime() + 8 * 3600e3), p = x => String(x).padStart(2, '0');
@@ -97,10 +108,11 @@ function load(files, { syncRoot, userEmail }) {
       },
     },
     __user: userEmail,
+    __emel: [],
   };
   vm.createContext(ctx);
   for (const f of files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
-  return { ctx, sheets, setUser: e => { ctx.__user = e; } };
+  return { ctx, sheets, cache, emel: ctx.__emel, setUser: e => { ctx.__user = e; } };
 }
 
 module.exports = { load };

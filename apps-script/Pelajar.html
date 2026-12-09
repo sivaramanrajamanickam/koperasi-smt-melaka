@@ -48,6 +48,15 @@
   .hidden { display:none !important; }
   #toast { position:fixed; top:14px; left:50%; transform:translateX(-50%); background:var(--g); color:#fff; padding:10px 16px; border-radius:10px; display:none; z-index:20; max-width:90%; }
   .center { max-width:440px; margin:60px auto; text-align:center; }
+  .bdg { display:inline-block; min-width:18px; padding:0 6px; border-radius:999px; background:#dc2626; color:#fff; font-size:11px; margin-left:4px; }
+  .notis { background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; border-radius:12px; padding:10px 14px; margin-bottom:12px; }
+  .cari { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; } .cari input { flex:1; min-width:200px; } .cari select { width:auto; }
+  .btn-hj { background:#fff7ed; color:#9a3412; border:1px dashed #fdba74; }
+  .chat { display:flex; flex-direction:column; gap:8px; max-height:55vh; overflow:auto; padding:6px; background:#f8fafc; border-radius:12px; }
+  .bub { max-width:80%; padding:9px 12px; border-radius:14px; font-size:14px; word-wrap:break-word; } .bub .tx { white-space:pre-wrap; }
+  .bub.saya { align-self:flex-end; background:#ffedd5; } .bub.admin { align-self:flex-start; background:#fff; border:1px solid #e5e7eb; }
+  .bub small { display:block; color:var(--k); font-size:11px; margin-top:3px; } .bub img { max-width:100%; border-radius:8px; margin-top:6px; }
+  .ftab { border:1px solid #e5e7eb; background:#fff; border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; } .ftab.on { background:var(--g); color:#fff; }
   @media print { body * { visibility:hidden; } #resitIsi, #resitIsi * { visibility:visible; } #resitIsi { position:absolute; left:0; top:0; width:100%; box-shadow:none; } .noprint { display:none !important; } }
 </style>
 </head>
@@ -58,7 +67,9 @@
     <h1><span id="tajuk">Koperasi</span><small id="subtajuk"></small></h1>
     <div id="userbox" class="hidden row">
       <span id="uname" style="font-size:13px"></span>
-      <button class="btn btn-w" onclick="tunjuk('pesanan')">Pesanan Saya</button>
+      <button class="btn btn-w" onclick="tunjuk('pesanan')">Pesanan & Hajat</button>
+      <button class="btn btn-w" onclick="tunjuk('mesej')">💬 Tanya koperasi<span id="bMesej" class="bdg hidden">0</span></button>
+      <button class="btn btn-w hidden" id="btnKeluar" onclick="logKeluar()">Log keluar</button>
     </div>
   </div>
 </div>
@@ -66,7 +77,15 @@
 <!-- MEMUATKAN / RALAT -->
 <div id="v-login" class="wrap">
   <div class="kad center"><h3 style="margin-top:0" id="muatTajuk">Memuatkan…</h3><p id="loginErr" class="ralat"></p>
-  <p class="muted" id="muatNota">Portal ini menggunakan akaun DELIMa (@moe-dl.edu.my) yang sedang log masuk dalam pelayar anda.</p></div>
+  <p class="muted" id="muatNota">Portal ini menggunakan akaun DELIMa (@moe-dl.edu.my) yang sedang log masuk dalam pelayar anda.</p>
+  <div id="borangLogin" class="hidden" style="text-align:left">
+    <p class="muted">Jika anda tidak dapat log masuk dengan akaun DELIMa, gunakan <b>nama pengguna & kata laluan</b> yang diberi oleh guru koperasi. Akaun hanya dicipta oleh koperasi.</p>
+    <label>Nama pengguna</label><input id="lgU" autocomplete="username" autocapitalize="none">
+    <label>Kata laluan</label><input id="lgP" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')logMasuk()">
+    <p id="lgErr" class="ralat"></p>
+    <button class="btn btn-o" style="width:100%;padding:11px" id="btnLg" onclick="logMasuk()">Log masuk</button>
+    <p class="muted" style="font-size:12px">Lupa kata laluan? Jumpa guru koperasi untuk set semula. Jangan kongsi kata laluan anda.</p>
+  </div></div>
 </div>
 
 <!-- PROFIL -->
@@ -99,15 +118,42 @@
       <button class="btn btn-w" onclick="kosongTroli()">Kosongkan troli</button>
     </div>
   </div>
+  <div id="notisHajat"></div>
   <div class="tabs" id="formTabs"></div>
   <div class="tabs" id="catTabs"></div>
+  <div class="cari">
+    <input id="cariItem" type="search" placeholder="🔍 Cari barang (cth baju, tali leher, buku)…" oninput="lukis()">
+    <select id="susun" onchange="lukis()"><option value="">Susunan asal</option><option value="nama">Nama A–Z</option>
+      <option value="murah">Harga: rendah → tinggi</option><option value="mahal">Harga: tinggi → rendah</option></select>
+  </div>
   <div class="grid" id="grid"></div>
 </div>
 
 <!-- PESANAN SAYA -->
 <div id="v-pesanan" class="wrap hidden">
   <div class="row" style="margin-bottom:10px"><button class="btn btn-w" onclick="tunjuk('kedai')">← Kembali ke katalog</button></div>
-  <div class="kad"><h3 style="margin-top:0">Pesanan saya</h3><div id="senaraiPesanan"></div></div>
+  <div class="kad"><h3 style="margin-top:0">🔔 Senarai hajat saya</h3>
+    <p class="muted">Barang yang habis dijual dan anda mahu. Bila koperasi tambah stok, anda akan dimaklumkan di sini dan melalui emel MOE. Hajat bukan tempahan — stok tidak diasingkan.</p>
+    <div id="senaraiHajat"></div></div>
+  <div class="kad"><h3 style="margin-top:0">Sejarah pesanan</h3>
+    <div class="row" style="flex-wrap:wrap;margin-bottom:6px" id="fPesanan"></div>
+    <div id="senaraiPesanan"></div></div>
+</div>
+
+<!-- MESEJ -->
+<div id="v-mesej" class="wrap hidden">
+  <div class="row" style="margin-bottom:10px"><button class="btn btn-w" onclick="tunjuk('kedai')">← Kembali ke katalog</button></div>
+  <div class="kad" style="max-width:720px;margin:0 auto">
+    <h3 style="margin-top:0">💬 Tanya koperasi</h3>
+    <p class="muted">Tulis soalan anda (saiz, stok, bayaran, pengambilan). Boleh lampirkan gambar. Guru koperasi akan membalas di sini.</p>
+    <div class="chat" id="chat"></div>
+    <textarea id="mTeks" rows="3" maxlength="1500" style="width:100%;margin-top:10px;padding:9px;border:1px solid #d1d5db;border-radius:10px;font:inherit" placeholder="Tulis mesej…"></textarea>
+    <div class="row" style="flex-wrap:wrap;margin-top:6px">
+      <input id="mGambar" type="file" accept="image/*" style="flex:1;min-width:200px">
+      <button class="btn btn-o" id="btnMesej" onclick="hantarMesej()">Hantar</button>
+    </div>
+    <p id="mErr" class="ralat"></p>
+  </div>
 </div>
 
 <!-- SATU PESANAN / BAYARAN -->
@@ -139,7 +185,9 @@
 <div id="toast"></div>
 
 <script>
-let CFG, ME, EMEL, PRODUK = [], TROLI = {}, FORM = 'T4', KAT = 'Semua';
+let CFG, ME, EMEL, PRODUK = [], TROLI = {}, FORM = 'T4', KAT = 'Semua', HAJAT = [], CARA = 'DELIMA', FPES = 'SEMUA', PES = [];
+let TOKEN = null;
+try { TOKEN = sessionStorage.getItem('kop_tok'); } catch (e) {}
 try { TROLI = JSON.parse(localStorage.getItem('kop_troli') || '{}'); } catch (e) {}
 const RM = n => 'RM ' + Number(n || 0).toFixed(2);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -159,33 +207,61 @@ function gs(fn, ...args) {
       const m = e && e.message || 'Ralat rangkaian';
       if (n < 4 && /too many|simultaneous|serentak|terlalu banyak/i.test(m)) setTimeout(() => cuba(n + 1).then(ok), 1500 * (n + 1) + Math.random() * 1000);
       else ok({ ok:false, ralat: /too many|simultaneous/i.test(m) ? 'Sistem sibuk. Sila cuba lagi sebentar.' : m });
-    })[fn](...args));
-  return cuba(0);
+    })[fn](...args, TOKEN)); // token sesi (hanya untuk log masuk kata laluan; diabaikan jika DELIMa)
+  return cuba(0).then(r => { if (r && r.perluLogin && fn !== 'muatAwal') paparLogin(r.ralat); return r; });
 }
 function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3500); }
 function tutup(id) { $(id).classList.remove('on'); }
 function simpanTroli() { try { localStorage.setItem('kop_troli', JSON.stringify(TROLI)); } catch (e) {} }
 function tunjuk(v) {
-  ['login','profil','kedai','pesanan','bayar'].forEach(x => $('v-' + x).classList.toggle('hidden', x !== v));
+  ['login','profil','kedai','pesanan','bayar','mesej'].forEach(x => $('v-' + x).classList.toggle('hidden', x !== v));
   $('troliBar').classList.toggle('hidden', v !== 'kedai');
   $('userbox').classList.toggle('hidden', !ME);
   if (v === 'pesanan') muatPesanan();
+  if (v === 'mesej') muatMesej();
   window.scrollTo(0, 0);
 }
 
 /* ---------- Mula ---------- */
 async function mula() {
   const r = await gs('muatAwal');
-  if (!r.ok) { $('muatTajuk').textContent = 'Tidak dapat log masuk'; $('loginErr').textContent = r.ralat; return; }
-  CFG = r.tetapan; EMEL = r.emel; ME = r.pelajar; PRODUK = r.katalog;
+  if (!r.ok) {
+    if (r.perluLogin) return paparLogin(TOKEN ? r.ralat : '');
+    $('muatTajuk').textContent = 'Tidak dapat log masuk'; $('loginErr').textContent = r.ralat; return;
+  }
+  CFG = r.tetapan; EMEL = r.emel; ME = r.pelajar; PRODUK = r.katalog; HAJAT = r.hajat || []; CARA = r.caraLogin;
+  $('btnKeluar').classList.toggle('hidden', CARA !== 'KATA_LALUAN'); badgeMesej(r.mesejBaru);
   $('tajuk').textContent = CFG.namaPendek || CFG.nama; document.title = (CFG.namaPendek || CFG.nama) + ' — Portal Pelajar';
   STREAM = Object.fromEntries((CFG.aliran || []).map(x => [x.kod, x.label])); TING = Object.fromEntries((CFG.tingkatan || []).map(x => [x.kod, x.label]));
   $('pfForm').innerHTML = pilihan(CFG.tingkatan || []); $('pfStream').innerHTML = pilihan(CFG.aliran || []);
   $('subtajuk').textContent = CFG.nama + ' • Sesi ' + CFG.sesi;
-  $('strip').textContent = `${CFG.bank.nama}: ${CFG.bank.akaun} • Log masuk sebagai ${EMEL}`;
+  $('strip').textContent = `${CFG.bank.nama}: ${CFG.bank.akaun} • Log masuk sebagai ${EMEL}${CARA === 'KATA_LALUAN' ? ' (kata laluan)' : ''}`;
   $('tempoh').textContent = CFG.tempohJam; $('uname').textContent = EMEL;
   selepasMasuk();
 }
+/* ---------- Log masuk kata laluan (pilihan) ---------- */
+function paparLogin(ralat) {
+  ME = null; TOKEN = null; try { sessionStorage.removeItem('kop_tok'); } catch (e) {}
+  $('muatTajuk').textContent = 'Log masuk'; $('loginErr').textContent = '';
+  $('muatNota').textContent = 'Log masuk dengan akaun DELIMa (@moe-dl.edu.my) dalam pelayar ini, kemudian muat semula halaman — atau:';
+  $('borangLogin').classList.remove('hidden'); $('lgErr').textContent = ralat || '';
+  tunjuk('login');
+}
+async function logMasuk() {
+  $('btnLg').disabled = true; $('btnLg').textContent = 'Menyemak…'; $('lgErr').textContent = '';
+  const r = await gs('logMasuk', $('lgU').value, $('lgP').value);
+  $('btnLg').disabled = false; $('btnLg').textContent = 'Log masuk';
+  if (!r.ok) return $('lgErr').textContent = r.ralat;
+  TOKEN = r.token; try { sessionStorage.setItem('kop_tok', TOKEN); } catch (e) {}
+  $('lgP').value = ''; $('borangLogin').classList.add('hidden'); $('muatTajuk').textContent = 'Memuatkan…';
+  mula();
+}
+async function logKeluar() {
+  await gs('logKeluar');
+  TOKEN = null; try { sessionStorage.removeItem('kop_tok'); } catch (e) {}
+  location.reload();
+}
+
 function selepasMasuk() {
   if (!ME) {
     $('pfEmel').value = EMEL;
@@ -213,7 +289,7 @@ async function simpanProfil() {
 }
 
 /* ---------- Katalog ---------- */
-async function muatKatalog() { const r = await gs('muatKatalog'); if (r.ok) { PRODUK = r.katalog; lukis(); } }
+async function muatKatalog() { const r = await gs('muatKatalog'); if (r.ok) { PRODUK = r.katalog; HAJAT = r.hajat || []; badgeMesej(r.mesejBaru); lukis(); } }
 function cariVarian(sku) {
   for (const p of PRODUK) for (const v of p.varian) if (v.sku === sku) return { p, v };
   return null;
@@ -229,8 +305,16 @@ function lukis() {
   const cats = ['Semua', ...new Set(PRODUK.filter(p => p.tingkatan === FORM).map(p => p.kategori))];
   $('catTabs').innerHTML = cats.map((c, i) => `<button class="tab ${c === KAT ? 'on' : ''}" data-k="${i}">${esc(c)}</button>`).join('');
   $('catTabs').querySelectorAll('button').forEach(b => b.onclick = () => { KAT = cats[b.dataset.k]; lukis(); });
-  const list = PRODUK.filter(p => p.tingkatan === FORM && (KAT === 'Semua' || p.kategori === KAT));
-  $('grid').innerHTML = list.map(kadProduk).join('') || '<p class="muted">Tiada item.</p>';
+  const q = ($('cariItem').value || '').trim().toLowerCase(), susun = $('susun').value;
+  const harga = p => Math.min(...p.varian.map(v => v.harga));
+  const list = PRODUK.filter(p => p.tingkatan === FORM && (KAT === 'Semua' || p.kategori === KAT) &&
+    (!q || (p.nama + ' ' + p.keterangan + ' ' + p.kategori).toLowerCase().includes(q)));
+  if (susun === 'nama') list.sort((a, b) => a.nama.localeCompare(b.nama, 'ms'));
+  if (susun === 'murah') list.sort((a, b) => harga(a) - harga(b));
+  if (susun === 'mahal') list.sort((a, b) => harga(b) - harga(a));
+  $('grid').innerHTML = list.map(kadProduk).join('') || `<p class="muted">${q ? 'Tiada barang sepadan dengan "' + esc(q) + '" dalam ' + (KAT === 'Semua' ? 'katalog ini' : 'kategori ' + esc(KAT)) + '.' : 'Tiada item.'}</p>`;
+  const sedia = HAJAT.filter(h => h.status === 'DIMAKLUMKAN' && h.adaStok);
+  $('notisHajat').innerHTML = sedia.length ? `<div class="notis">🔔 <b>Barang hajat anda ada stok semula:</b> ${sedia.map(h => esc(h.nama)).join(', ')}. Stok terhad — buat pesanan segera.</div>` : '';
   lukisTroli();
 }
 function kadProduk(p) {
@@ -250,7 +334,24 @@ function kadProduk(p) {
     </div>
     <div id="stk-${id}">${labelStok(v0)}</div>
     <button class="btn btn-o" id="b-${id}" onclick="tambah('${id}')" ${v0.status === 'HABIS' ? 'disabled' : ''}>+ Tambah ke troli${dalam ? ' (' + dalam + ')' : ''}</button>
+    <div id="hj-${id}">${butangHajat(v0)}</div>
   </div>`;
+}
+function butangHajat(v) {
+  if (v.status === 'ADA') return '';
+  const h = HAJAT.find(x => x.sku === v.sku);
+  if (h) return `<button class="btn btn-w" style="width:100%" onclick="buangHajat('${esc(h.id)}')">✓ Dalam senarai hajat — batal</button>`;
+  return `<button class="btn btn-hj" style="width:100%" onclick="tambahHajat('${esc(v.sku)}')">🔔 Maklumkan saya bila ada stok</button>`;
+}
+async function tambahHajat(sku) {
+  const r = await gs('tambahHajat', sku);
+  if (!r.ok) return toast(r.ralat);
+  HAJAT = r.hajat; toast('Ditambah ke senarai hajat. Anda akan dimaklumkan bila stok ada.'); lukis();
+}
+async function buangHajat(id) {
+  const r = await gs('buangHajat', id);
+  if (!r.ok) return toast(r.ralat);
+  HAJAT = r.hajat; lukis(); if (!$('v-pesanan').classList.contains('hidden')) muatPesanan();
 }
 function labelStok(v) {
   if (v.status === 'HABIS') return '<span class="tag t-habis">HABIS DIJUAL</span>';
@@ -266,6 +367,7 @@ function varianDipilih(id) {
 function kemasKad(id) {
   const { v } = varianDipilih(id); if (!v) return;
   $('h-' + id).textContent = RM(v.harga); $('stk-' + id).innerHTML = labelStok(v); $('b-' + id).disabled = v.status === 'HABIS';
+  $('hj-' + id).innerHTML = butangHajat(v);
 }
 function tambah(id) {
   const { p, v } = varianDipilih(id);
@@ -328,12 +430,61 @@ async function hantarPesanan() {
 async function muatPesanan() {
   $('senaraiPesanan').innerHTML = '<p class="muted">Memuatkan…</p>';
   const r = await gs('pesananSaya');
-  $('senaraiPesanan').innerHTML = (r.pesanan || []).map(o => `
+  if (!r.ok) return $('senaraiPesanan').innerHTML = `<p class="ralat">${esc(r.ralat)}</p>`;
+  PES = r.pesanan || [];
+  const HJL = { MENUNGGU:'Menunggu stok', DIMAKLUMKAN:'Ada stok — beli sekarang!', DIBELI:'Sudah dibeli', DIBUANG:'Dibatalkan' };
+  $('senaraiHajat').innerHTML = (r.hajat || []).map(h => `<div class="row" style="justify-content:space-between;border-bottom:1px solid #f1f5f9;padding:8px 0;flex-wrap:wrap">
+      <div><b>${esc(h.nama)}</b> <span class="st" style="${h.status === 'DIMAKLUMKAN' ? 'background:#dcfce7;color:#15803d' : ''}">${HJL[h.status] || h.status}</span>
+        <div class="muted">Sejak ${new Date(h.masa).toLocaleDateString('ms-MY')}${h.dimaklumPada ? ' • dimaklumkan ' + new Date(h.dimaklumPada).toLocaleString('ms-MY') : ''}</div></div>
+      ${['MENUNGGU', 'DIMAKLUMKAN'].includes(h.status) ? `<button class="btn btn-w" onclick="buangHajat('${esc(h.id)}')">Batal</button>` : ''}</div>`).join('')
+    || '<p class="muted">Tiada hajat. Tekan "🔔 Maklumkan saya" pada barang yang habis dijual.</p>';
+  lukisPesanan();
+}
+const KUMP = { SEMUA: null, AKTIF: ['MENUNGGU_BAYARAN', 'BAYARAN_DIHANTAR', 'DISAHKAN', 'DIBUNGKUS'], SELESAI: ['DIAMBIL'], GAGAL: ['DITOLAK', 'BATAL'] };
+function lukisPesanan() {
+  const n = k => PES.filter(o => !KUMP[k] || KUMP[k].includes(o.status)).length;
+  $('fPesanan').innerHTML = [['SEMUA', 'Semua'], ['AKTIF', 'Dalam proses'], ['SELESAI', 'Sudah diambil'], ['GAGAL', 'Ditolak / batal']]
+    .map(([k, l]) => `<button class="ftab ${FPES === k ? 'on' : ''}" onclick="FPES='${k}';lukisPesanan()">${l} (${n(k)})</button>`).join('');
+  $('senaraiPesanan').innerHTML = PES.filter(o => !KUMP[FPES] || KUMP[FPES].includes(o.status)).map(o => `
     <div class="row" style="justify-content:space-between;border-bottom:1px solid #f1f5f9;padding:10px 0;flex-wrap:wrap">
       <div><b>${esc(o.id)}</b> <span class="st st-${o.status}">${LABEL[o.status] || o.status}</span>
-        <div class="muted">${new Date(o.masa).toLocaleString('ms-MY')} • ${o.item.length} jenis item</div></div>
+        <div class="muted">${new Date(o.masa).toLocaleString('ms-MY')} • ${o.item.map(i => esc(i.nama)).slice(0, 3).join(', ')}${o.item.length > 3 ? ' +' + (o.item.length - 3) : ''}</div>
+        ${o.catatan && ['DITOLAK', 'BATAL'].includes(o.status) ? `<div class="muted" style="color:var(--m)">Sebab: ${esc(o.catatan)}</div>` : ''}</div>
       <div class="row"><b>${RM(o.jumlah)}</b><button class="btn btn-w" onclick="bukaPesanan('${esc(o.id)}')">Buka</button></div>
-    </div>`).join('') || '<p class="muted">Tiada pesanan lagi.</p>';
+    </div>`).join('') || '<p class="muted">Tiada pesanan dalam kategori ini.</p>';
+}
+
+/* ---------- Mesej dengan koperasi ---------- */
+function badgeMesej(n) { $('bMesej').textContent = n || 0; $('bMesej').classList.toggle('hidden', !n); }
+async function muatMesej() {
+  const r = await gs('mesejSaya');
+  if (!r.ok) return $('chat').innerHTML = `<p class="ralat">${esc(r.ralat)}</p>`;
+  badgeMesej(0); lukisMesej(r.mesej);
+}
+function lukisMesej(m) {
+  $('chat').innerHTML = m.map(x => `<div class="bub ${x.dari === 'ADMIN' ? 'admin' : 'saya'}">${x.dari === 'ADMIN' ? '<b>Koperasi:</b> ' : ''}<span class="tx">${esc(x.teks)}</span>
+      ${x.lampiran ? `<div id="lp-${esc(x.id)}"><button class="btn btn-w" style="margin-top:6px" onclick="lihatGambar('${esc(x.id)}')">📎 Lihat gambar</button></div>` : ''}
+      <small>${new Date(x.masa).toLocaleString('ms-MY')}</small></div>`).join('')
+    || '<p class="muted" style="text-align:center">Belum ada mesej. Tanya apa-apa tentang barang, saiz, bayaran atau pengambilan.</p>';
+  $('chat').scrollTop = 1e9;
+}
+async function lihatGambar(id) {
+  const r = await gs('lampiranMesej', id);
+  if (!r.ok) return toast(r.ralat);
+  const img = document.createElement('img'); img.src = 'data:' + r.mime + ';base64,' + r.data; img.alt = 'Lampiran';
+  $('lp-' + id).replaceChildren(img);
+}
+async function hantarMesej() {
+  const teks = $('mTeks').value.trim(), f = $('mGambar').files[0];
+  if (!teks && !f) return $('mErr').textContent = 'Tulis mesej atau pilih gambar.';
+  if (f && !f.type.startsWith('image/')) return $('mErr').textContent = 'Lampiran mesti gambar.';
+  $('btnMesej').disabled = true; $('btnMesej').textContent = 'Menghantar…'; $('mErr').textContent = '';
+  let data = '';
+  try { data = f ? await keJpeg(f) : ''; } catch (e) { $('btnMesej').disabled = false; $('btnMesej').textContent = 'Hantar'; return $('mErr').textContent = 'Gambar tidak dapat dibaca. Cuba tangkap layar (screenshot) dan hantar semula.'; }
+  const r = await gs('hantarMesej', { teks, data });
+  $('btnMesej').disabled = false; $('btnMesej').textContent = 'Hantar';
+  if (!r.ok) return $('mErr').textContent = r.ralat;
+  $('mTeks').value = ''; $('mGambar').value = ''; lukisMesej(r.mesej);
 }
 async function bukaPesanan(id) {
   const r = await gs('bukaPesanan', id);
@@ -395,6 +546,13 @@ async function kecilkan(f) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.85).split(',')[1];
 }
+async function keJpeg(f) {
+  const img = await createImageBitmap(f);
+  const sk = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * sk); c.height = Math.round(img.height * sk);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
 async function hantarBukti(id) {
   const f = $('bFail').files[0];
   if (!f) return $('bErr').textContent = 'Sila pilih fail slip bank.';
@@ -428,6 +586,7 @@ function resit() {
   $('mResit').classList.add('on');
 }
 setInterval(() => { if (ME && !$('v-kedai').classList.contains('hidden')) muatKatalog(); }, 60000); // stok langsung
+setInterval(() => { if (ME && !$('v-mesej').classList.contains('hidden')) gs('mesejSaya').then(r => r.ok && lukisMesej(r.mesej)); }, 30000);
 mula();
 </script>
 </body>

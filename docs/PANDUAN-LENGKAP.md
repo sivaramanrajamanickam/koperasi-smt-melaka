@@ -35,8 +35,8 @@ Ikut bahagian **A → B → C** mengikut urutan. Anggaran masa: 1–1.5 jam. Lak
     - `Pelajar` — **+ → HTML** (tulis nama tanpa `.html`)
     - `QRLib` — **+ → HTML** (tulis nama tanpa `.html`)
 5. **Save** (ikon disket). Pilih fungsi **`setup`** di bar atas → **Run**.
-6. Benarkan akses: **Review permissions** → pilih akaun → jika keluar "Google hasn't verified this app": **Advanced → Go to Koperasi SMT Melaka** → **Allow**. (Biasa untuk skrip sendiri.)
-7. Log "Setup selesai" → semak: Sheet ada tab **Stok, Pesanan, Pelajar, LogStok, Alert, Tetapan**; Google Drive ada folder **Koperasi-Sync** (dengan `masuk`, `keluar`, `hasil`).
+6. Benarkan akses: **Review permissions** → pilih akaun → jika keluar "Google hasn't verified this app": **Advanced → Go to Koperasi SMT Melaka** → **Allow**. (Biasa untuk skrip sendiri. Kebenaran "Send email as you" diperlukan untuk emel notifikasi hajat.)
+7. Log "Setup selesai" → semak: Sheet ada tab **Stok, Pesanan, Pelajar, LogStok, Alert, Tetapan, Hajat, Akaun, Mesej**; Google Drive ada folder **Koperasi-Sync** (dengan `masuk`, `keluar`, `hasil`).
 8. Tab **Tetapan**: semak `BANK_AKAUN`, `BANK_PEMILIK`, `SESI`, `AMBANG_HABIS` (2), `TEMPOH_TEMPAHAN_JAM` (24/72). `DUITNOW_PAYLOAD` = teks QR koperasi; `DUITNOW_MOD` = `STATIK` sehingga ujian RM1.00 berjaya. **Jangan ubah** `FOLDER_SYNC` / `FOLDER_IDS`.
 9. Tab **Stok**: semak harga dan item bertanda "PERLU ISI" dalam `05-Data-Stok-2025\padanan-katalog.csv`.
 10. **Hosting portal pelajar:** Apps Script → **Deploy → New deployment → ⚙ → Web app**
@@ -46,7 +46,9 @@ Ikut bahagian **A → B → C** mengikut urutan. Anggaran masa: 1–1.5 jam. Lak
     - **Deploy** → salin URL yang berakhir `/exec`. Inilah alamat portal pelajar — sudah boleh dibuka oleh semua pelajar DELIMa, 24 jam.
 11. **Google Site** (selepas Cikgu setuju): *Insert → Embed → By URL* → tampal URL `/exec`, atau tambah butang **Beli sekarang** yang memaut ke URL itu (lebih baik pada telefon). Buang embed Gemini lama.
 
-Kemas kini kod kemudian: tampal kod baharu → **Deploy → Manage deployments → ✎ → Version: New version → Deploy**. URL kekal sama.
+Kemas kini kod kemudian: tampal kod baharu → **Run `setup` sekali lagi** (menambah tab & tetapan baharu, data sedia ada tidak diusik) → **Deploy → Manage deployments → ✎ → Version: New version → Deploy**. URL kekal sama.
+
+**Keselamatan Sheet:** kongsi Google Sheet dengan guru/admin koperasi sahaja, jangan dengan pelajar. Tab **Akaun** hanya menyimpan hash kata laluan, tetapan dan pesanan tetap data sulit.
 
 ## Bahagian B — PC koperasi (±20 minit)
 
@@ -83,6 +85,9 @@ Nota: Node.js dan Google Drive for Desktop tetap perlu dipasang dahulu (`00-PASA
 - [ ] Dalam 1–2 minit pesanan muncul di portal admin PC → **Sahkan → Dibungkus → cetak slip → Diambil**.
 - [ ] Status di portal pelajar ikut berubah.
 - [ ] Tukar satu stok kepada 2 dalam Sheet → pelajar nampak "Habis Dijual", admin dapat alert.
+- [ ] Tekan **🔔 Maklumkan saya** pada barang habis → tambah stok di PC → dalam ±1 minit pelajar nampak notis hijau dan menerima emel.
+- [ ] **💬 Tanya koperasi** → hantar mesej + gambar → admin balas dari tab **Mesej** → balasan muncul di portal pelajar.
+- [ ] *(Jika F3 diaktifkan)* Jana akaun untuk pelajar ujian → buka URL kedua dalam tetingkap Incognito → log masuk → data sama seperti DELIMa.
 - [ ] Batalkan pesanan ujian. Edarkan URL portal kepada pelajar (Google Site / kumpulan kelas). Cadangan: buka pembelian ikut tingkatan/kelas mengikut jadual.
 
 ## Bahagian D — Serah tugas kepada guru lain
@@ -111,6 +116,40 @@ Hanya dua fail berbeza antara sekolah:
 
 Selepas `setup()`, semua tetapan boleh diubah terus dalam tab **Tetapan** tanpa menyentuh kod.
 
+## Bahagian F — Hajat, mesej & log masuk kata laluan
+
+### F1. Hajat (senarai hajat barang habis) — aktif secara lalai
+- Barang **Habis Dijual** ada butang **🔔 Maklumkan saya bila ada stok**. Pelajar boleh lihat & batal hajat dalam **Pesanan & Hajat**.
+- Bila stok ditambah (portal admin atau terus dalam Sheet), dalam ±1 minit: portal pelajar memaparkan notis hijau, dan emel dihantar ke emel MOE pelajar (dari akaun pemilik skrip).
+- Hajat **bukan tempahan** — stok tidak diasingkan; siapa cepat membeli dia dapat. Hajat ditanda "Sudah dibeli" bila pelajar membeli barang itu.
+- Portal admin → tab **Hajat**: berapa pelajar menunggu setiap barang (panduan restock) + butang **Tambah stok**. Juga lajur 🔔 dalam tab **Stok**.
+- Tetapan: `HAJAT_EMEL` = `YA`/`TIDAK`; `PORTAL_URL` = pautan dalam emel (cth URL Google Site). Kuota emel Google dipantau; jika habis, notis dalam portal tetap dipaparkan.
+
+### F2. Mesej pelajar ↔ koperasi — aktif secara lalai
+- Portal pelajar → **💬 Tanya koperasi**: teks + gambar (pilihan). Satu thread bagi setiap pelajar; semua soalan dalam thread yang sama. Had 30 mesej sehari setiap pelajar.
+- Portal admin → tab **Mesej**: peti masuk (belum dibaca di atas), balas, lihat gambar, **Padam sejarah pelajar ini** atau **Padam semua sejarah** (memadam mesej & gambar di PC dan Google).
+- Pelajar nampak balasan dalam ±1 minit (lencana merah pada butang). Admin nampak "✓ dibaca".
+
+### F3. Log masuk nama pengguna & kata laluan — PILIHAN, mati secara lalai
+Untuk pelajar yang tidak dapat guna akaun DELIMa. **Akaun hanya dicipta oleh admin** dan setiap akaun dipautkan kepada emel MOE pelajar — sejarah pesanan, hajat & mesej sama seperti log masuk DELIMa. Pelajar yang log masuk DELIMa dikenali secara automatik.
+
+**Pertimbangan keselamatan (baca dahulu):** pelajar tanpa sesi DELIMa tidak boleh membuka URL "Anyone within moe-dl.edu.my". Jadi ciri ini memerlukan **deployment kedua** yang dibuka kepada **Anyone** (internet). Sesiapa boleh membuka halaman log masuk itu, tetapi semua data memerlukan kata laluan yang sah. Perlindungan yang dibina:
+- PC hanya menghantar **hash PBKDF2-SHA256 + garam rawak**; kata laluan asal dipaparkan **sekali** kepada admin untuk dicetak dan tidak disimpan di PC, Drive atau Sheet. Fail arahan akaun dipadam dari Drive selepas diproses.
+- Kata laluan jana: 10 aksara huruf + nombor (rawak). Kata laluan sendiri: min 8 aksara, mesti ada huruf dan nombor.
+- 5 cubaan salah bagi satu nama pengguna = dikunci 15 minit; had keseluruhan 200 cubaan salah / 10 minit.
+- Sesi 6 jam, satu sesi aktif bagi setiap pelajar; tukar kata laluan atau nyahaktif = sesi lama tamat serta-merta.
+- Fungsi pentadbir (`setup`, `prosesSync`) hanya boleh dijalankan oleh pemilik skrip.
+
+**Cara aktifkan:**
+1. Tab **Tetapan** dalam Sheet: `LOGIN_KATA_LALUAN` = `YA`.
+2. Apps Script → **Deploy → New deployment → Web app** → Description `Portal pelajar (kata laluan)` → Execute as **Me** → Who has access **Anyone** → **Deploy**. Salin URL `/exec` kedua ini.
+3. Kekalkan URL pertama (DELIMa) untuk semua pelajar. Berikan URL kedua hanya kepada pelajar yang perlu (atau letak butang kedua "Log masuk tanpa DELIMa" dalam Google Site).
+4. PC koperasi → tab **Pelajar & akaun**: butang **Akaun** pada setiap pelajar (nama pengguna & kata laluan sendiri, atau kosongkan untuk dijana), atau **Jana akaun untuk semua pelajar dalam senarai ini**. Cetak slip / muat turun CSV **sebelum menutup** tetingkap. ✓ hijau = akaun sudah aktif di portal (±1 minit).
+5. Lupa kata laluan: butang **Akaun** → Simpan (kata laluan baharu). Pelajar tamat sekolah: **Nyahaktif akaun**.
+
+Untuk mematikan: `LOGIN_KATA_LALUAN` = `TIDAK` dan **Archive** deployment kedua (Manage deployments).
+Pilihan lanjutan: `KATA_LALUAN_ITERASI` dalam `.env` PC (lalai 2000; lebih tinggi = lebih kuat tetapi log masuk lebih perlahan).
+
 ## Folder Koperasi-Sync (Google Drive)
 
 Dicipta sendiri oleh `setup()`. Jangan tukar nama, pindah, padam atau edit fail di dalamnya.
@@ -121,7 +160,8 @@ Dicipta sendiri oleh `setup()`. Jangan tukar nama, pindah, padam atau edit fail 
 | `keluar\` | Arahan dari PC (sahkan, bungkus, tambah stok) |
 | `keluar\selesai\` | Arahan yang sudah diproses |
 | `hasil\` | Keputusan setiap arahan |
-| `stok.json` | Salinan stok, alert & tetapan sekolah |
+| `masuk\MESEJ_*.json`, `masuk\LAMPIRAN_*` | Thread mesej pelajar & gambar |
+| `stok.json` | Salinan stok, alert, hajat & tetapan sekolah |
 
 ## Backup & masalah biasa
 
@@ -137,5 +177,8 @@ Dicipta sendiri oleh `setup()`. Jangan tukar nama, pindah, padam atau edit fail 
 | Pelajar tidak nampak perubahan kod | **Manage deployments → New version** |
 | Bank tolak QR / jumlah tidak terisi | `DUITNOW_MOD` = `STATIK` |
 | `node` / `npm` tidak dikenali | Pasang Node.js LTS, mulakan semula PC |
+| Emel hajat tidak sampai | Jalankan `setup` sekali (beri kebenaran emel); semak `HAJAT_EMEL` = `YA`; pelajar semak folder Spam |
+| Pelajar "Sila log masuk" pada URL kata laluan | `LOGIN_KATA_LALUAN` = `YA`; akaun ✓ di tab Pelajar & akaun; deployment kedua = **Anyone** |
+| Pelajar "Terlalu banyak cubaan salah" | Tunggu 15 minit, atau set semula kata laluan di PC |
 
 Demo dalam talian (data rekaan): https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/ · Kod: https://github.com/sivaramanrajamanickam/koperasi-smt-melaka

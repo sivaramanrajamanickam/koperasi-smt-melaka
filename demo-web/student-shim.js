@@ -17,7 +17,7 @@
     const u = KopDemo.user();
     const bar = document.createElement('div');
     bar.style.cssText = 'background:#111827;color:#fff;padding:8px 14px;font:13px system-ui;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
-    bar.innerHTML = `<b>MOD DEMO</b><span>Dalam sistem sebenar pelajar log masuk automatik dengan akaun DELIMa. Log masuk sebagai:</span>
+    bar.innerHTML = `<b>MOD DEMO</b><span>Dalam sistem sebenar pelajar log masuk automatik dengan akaun DELIMa (atau kata laluan daripada koperasi, jika diaktifkan). Log masuk sebagai:</span>
       <select id="demoUser" style="padding:4px;max-width:100%">${KopDemo.AKAUN.map(a => `<option value="${a.emel}" ${a.emel === u ? 'selected' : ''}>${a.nama} — ${a.emel}</option>`).join('')}</select>
       <a href="index.html" style="color:#fdba74">Utama</a><a href="admin.html" target="kop-admin" style="color:#fdba74">Portal admin →</a>
       <a href="sheet.html" target="kop-sheet" style="color:#fdba74">Google Sheet →</a>`;

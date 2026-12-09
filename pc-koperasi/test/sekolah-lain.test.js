@@ -18,7 +18,7 @@ const g = load([path.join(tmp, 'Sekolah.gs'), path.join(tmp, 'Seed.gs'), path.jo
 const c = g.ctx;
 
 test('sekolah lain: tetapan, profil & katalog kosong', () => {
-  c.setup();
+  c.setup_();
   g.sheets.Stok.rows.push(['T1-1', 'T1-1', 'T1', 'Buku', 'Buku Latihan', '', '', '', 5, 50, 0, 'TIDAK', 'YA', 'YA', 'ALL', 'ALL', 'ALL', 'YA', 1]);
   const r = c.muatAwal();
   assert.ok(r.ok, r.ralat);
@@ -28,7 +28,7 @@ test('sekolah lain: tetapan, profil & katalog kosong', () => {
   assert.ok(c.simpanProfil({ nama: 'Aina', kelas: '1 Bestari', tingkatan: 'T1', aliran: 'UMUM', jantina: 'PEREMPUAN', kediaman: 'HARIAN' }).ok);
   const p = c.buatPesanan({ penjaga: 'Ibu', telefon: '0123456789', item: [{ sku: 'T1-1', qty: 2 }] });
   assert.ok(p.ok, p.ralat);
-  c.prosesSync();
+  c.prosesSync_();
   const stok = JSON.parse(fs.readFileSync(path.join(sync, 'Koperasi-Sync', 'stok.json'), 'utf8'));
   assert.equal(stok.sekolah.nama, 'Koperasi SMK Contoh Berhad');
   assert.equal(stok.stok[0].stok, 48);

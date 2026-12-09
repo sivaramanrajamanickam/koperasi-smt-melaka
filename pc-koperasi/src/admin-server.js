@@ -5,10 +5,11 @@ const path = require('node:path');
 const express = require('express');
 const QRCode = require('qrcode');
 const cfg = require('./config');
-const { db, now, audit, getMeta } = require('./db');
+const { db, tx, now, audit, getMeta } = require('./db');
 const sync = require('./sync');
 const auth = require('./auth');
 const duitnow = require('./duitnow');
+const akaun = require('./akaun');
 const { securityHeaders, rateLimit, wrap, slipHtml } = require('./common');
 
 const COOKIE = 'kop_admin';
@@ -95,6 +96,10 @@ function createAdminApp() {
         jualanDisahkan: db.prepare("SELECT COALESCE(SUM(jumlah),0) AS t FROM pesanan WHERE status IN ('DISAHKAN','DIBUNGKUS','DIAMBIL')").get().t,
         pratempah: db.prepare('SELECT COALESCE(SUM(pratempah),0) AS n FROM stok').get().n,
         pelajar: db.prepare('SELECT COUNT(*) AS n FROM pelajar').get().n,
+        hajat: db.prepare('SELECT COUNT(*) AS n FROM hajat').get().n,
+        mesejBaru: db.prepare(`SELECT COUNT(*) AS n FROM mesej m LEFT JOIN mesej_thread t ON t.emel = m.emel
+          WHERE m.dari = 'PELAJAR' AND (t.dibaca_admin IS NULL OR m.masa > t.dibaca_admin)`).get().n,
+        hajatSedia: db.prepare("SELECT COUNT(*) AS n FROM hajat WHERE status = 'DIMAKLUMKAN'").get().n,
       },
       alert: db.prepare('SELECT * FROM alert ORDER BY masa DESC').all(),
       sync: sync.status(),
@@ -140,8 +145,10 @@ function createAdminApp() {
     for (const a of db.prepare("SELECT butiran FROM arahan WHERE status = 'MENUNGGU' AND jenis = 'STOK'").all()) {
       const b = JSON.parse(a.butiran); menunggu[b.sku] = (menunggu[b.sku] || 0) + b.delta;
     }
+    const hajat = {};
+    for (const h of db.prepare("SELECT sku, COUNT(*) AS n FROM hajat WHERE status = 'MENUNGGU' GROUP BY sku").all()) hajat[h.sku] = h.n;
     return { stok: db.prepare('SELECT * FROM stok ORDER BY susunan').all().map(s => ({
-      ...s, boleh: s.jejak_stok ? Math.max(0, s.stok - ambang) : null, habis: !!s.jejak_stok && s.stok <= ambang, menunggu: menunggu[s.sku] || 0 })),
+      ...s, hajat: hajat[s.sku] || 0, boleh: s.jejak_stok ? Math.max(0, s.stok - ambang) : null, habis: !!s.jejak_stok && s.stok <= ambang, menunggu: menunggu[s.sku] || 0 })),
       ambang, sheetUrl: getMeta('sheetUrl') };
   }));
 
@@ -157,7 +164,8 @@ function createAdminApp() {
   app.get('/api/students', wrap(req => {
     need(req);
     const like = '%' + String(req.query.q || '').trim() + '%';
-    return { pelajar: db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM pesanan o WHERE o.emel = p.emel) AS bil_pesanan FROM pelajar p
+    return { pelajar: db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM pesanan o WHERE o.emel = p.emel) AS bil_pesanan,
+      (SELECT COUNT(*) FROM hajat h WHERE h.emel = p.emel) AS bil_hajat FROM pelajar p
       WHERE emel LIKE ? OR nama LIKE ? OR kelas LIKE ? OR no_kp LIKE ? ORDER BY tingkatan, kelas, nama LIMIT 2000`).all(like, like, like, like),
       // pelajar yang membeli tetapi belum ada dalam pangkalan data PC
       tidakBerdaftar: db.prepare(`SELECT emel, MAX(nama) AS nama, MAX(kelas) AS kelas, MAX(tingkatan) AS tingkatan, COUNT(*) AS bil
@@ -202,6 +210,109 @@ function createAdminApp() {
     return { diimport: ok, ralat, dihantar };
   }));
 
+  /* ---------- Profil pelajar: sejarah penuh pesanan (termasuk ditolak/batal) + hajat ---------- */
+  app.get('/api/students/:email/history', wrap(req => {
+    need(req);
+    const emel = String(req.params.email).toLowerCase();
+    return {
+      pelajar: db.prepare('SELECT emel, nama, kelas, tingkatan, aliran, pengguna, akaun_aktif, akaun_di_portal, akaun_dikemaskini FROM pelajar WHERE emel = ?').get(emel) || null,
+      pesanan: db.prepare('SELECT * FROM pesanan WHERE emel = ? ORDER BY masa DESC').all(emel).map(pesananLengkap),
+      hajat: db.prepare('SELECT * FROM hajat WHERE emel = ? ORDER BY masa DESC').all(emel),
+    };
+  }));
+
+  /* ---------- Mesej pelajar <-> admin ---------- */
+  app.get('/api/messages', wrap(req => {
+    need(req);
+    return { thread: db.prepare(`SELECT m.emel, COALESCE(p.nama, t.nama) AS nama, COALESCE(p.kelas, t.kelas) AS kelas, COUNT(*) AS bil, MAX(m.masa) AS terakhir,
+        SUM(m.dari = 'PELAJAR' AND (t.dibaca_admin IS NULL OR m.masa > t.dibaca_admin)) AS baru,
+        (SELECT teks FROM mesej x WHERE x.emel = m.emel ORDER BY x.masa DESC LIMIT 1) AS petikan
+      FROM mesej m LEFT JOIN mesej_thread t ON t.emel = m.emel LEFT JOIN pelajar p ON p.emel = m.emel
+      GROUP BY m.emel ORDER BY baru > 0 DESC, terakhir DESC`).all() };
+  }));
+  app.get('/api/messages/:email', wrap(req => {
+    need(req);
+    const emel = String(req.params.email).toLowerCase();
+    db.prepare(`INSERT INTO mesej_thread(emel, dibaca_admin) VALUES (?, ?) ON CONFLICT(emel) DO UPDATE SET dibaca_admin = excluded.dibaca_admin`)
+      .run(emel, new Date().toISOString());
+    const menunggu = db.prepare("SELECT masa, oleh, butiran FROM arahan WHERE status = 'MENUNGGU' AND jenis = 'MESEJ' AND butiran LIKE ?")
+      .all('%' + JSON.stringify(emel).slice(1, -1) + '%').map(a => ({ masa: a.masa, oleh: a.oleh, teks: JSON.parse(a.butiran).teks }))
+      .filter(a => a.teks);
+    return { pelajar: db.prepare('SELECT emel, nama, kelas, tingkatan FROM pelajar WHERE emel = ?').get(emel) || null,
+      mesej: db.prepare('SELECT * FROM mesej WHERE emel = ? ORDER BY masa').all(emel), menunggu };
+  }));
+  app.get('/api/messages/attachment/:file', (req, res) => {
+    if (!page(req, res)) return;
+    const f = path.basename(String(req.params.file));
+    if (!/^LAMPIRAN_M[A-Z0-9]+\.(jpg|png|webp)$/.test(f)) return res.status(404).send('Tiada');
+    const p = path.join(cfg.DATA_DIR, 'lampiran', f);
+    if (!fs.existsSync(p)) return res.status(404).send('Gambar belum dimuat turun dari Google Drive. Cuba lagi sebentar.');
+    res.sendFile(p);
+  });
+  app.post('/api/messages/:email/reply', wrap(req => ({ arahan: sync.balasMesej(need(req), req.params.email, req.body.teks) })));
+  app.post('/api/messages/clear', wrap(req => {
+    const a = need(req), b = req.body || {};
+    if (b.semua === true) return { arahan: sync.padamMesej(a, null) };
+    const emels = (Array.isArray(b.emel) ? b.emel : [b.emel]).map(e => String(e || '').toLowerCase()).filter(Boolean);
+    if (!emels.length) throw new UserError('Pilih pelajar.');
+    return { arahan: sync.padamMesej(a, emels) };
+  }));
+
+  /* ---------- Hajat (barang habis yang ditunggu pelajar) ---------- */
+  app.get('/api/wishlist', wrap(req => {
+    need(req);
+    return { hajat: db.prepare(`SELECT h.sku, MAX(h.nama) AS nama, COUNT(*) AS bil, SUM(h.status = 'DIMAKLUMKAN') AS dimaklumkan,
+      MAX(s.stok) AS stok, MIN(h.masa) AS sejak FROM hajat h LEFT JOIN stok s ON s.sku = h.sku GROUP BY h.sku ORDER BY bil DESC`).all(),
+      senarai: db.prepare(`SELECT h.*, p.nama AS pelajar, p.kelas FROM hajat h LEFT JOIN pelajar p ON p.emel = h.emel ORDER BY h.sku, h.masa`).all() };
+  }));
+
+  /* ---------- Akaun log masuk pelajar (pilihan; dicipta admin sahaja) ---------- */
+  // body: { emel: [..] } jana pukal (rawak) | { emel: 'x', pengguna?, kataLaluan? } satu (boleh tetapkan sendiri) ; ganti: true = tukar akaun sedia ada
+  app.post('/api/accounts/generate', wrap(req => {
+    const a = need(req), b = req.body || {};
+    const satu = typeof b.emel === 'string';
+    const emels = satu ? [String(b.emel).toLowerCase()] : (Array.isArray(b.emel) ? b.emel.map(e => String(e).toLowerCase()) : []);
+    if (!emels.length) throw new UserError('Pilih pelajar.');
+    if (emels.length > 2000) throw new UserError('Terlalu banyak (maks 2000 sekali).');
+    if (satu && b.kataLaluan) { const r = akaun.semakKataLaluan(b.kataLaluan); if (r) throw new UserError(r); }
+    const dipakai = new Set();
+    const wujud = u => dipakai.has(u) || !!db.prepare('SELECT 1 FROM pelajar WHERE pengguna = ?').get(u);
+    const hasil = [], langkau = [], arahan = [];
+    for (const emel of emels) {
+      const p = db.prepare('SELECT * FROM pelajar WHERE emel = ?').get(emel);
+      if (!p) { langkau.push(emel + ': tiada dalam pangkalan data pelajar'); continue; }
+      if (p.pengguna && p.akaun_aktif && !b.ganti) { langkau.push(emel + ': sudah ada akaun (' + p.pengguna + ')'); continue; }
+      let u;
+      if (satu && b.pengguna) {
+        const s = akaun.semakPengguna(b.pengguna);
+        if (s.ralat) throw new UserError(s.ralat);
+        const lain = db.prepare('SELECT emel FROM pelajar WHERE pengguna = ? AND emel <> ?').get(s.u, emel);
+        if (lain) throw new UserError('Nama pengguna sudah digunakan pelajar lain.');
+        u = s.u;
+      } else u = b.kekalNama && p.pengguna ? p.pengguna : akaun.janaPengguna(p.nama, p.emel, wujud);
+      dipakai.add(u);
+      const kl = satu && b.kataLaluan ? String(b.kataLaluan) : akaun.janaKataLaluan();
+      arahan.push({ emel, pengguna: u, ...akaun.hash(kl) });
+      hasil.push({ emel, nama: p.nama, kelas: p.kelas, pengguna: u, kataLaluan: kl });
+    }
+    if (!arahan.length) return { kredensial: [], langkau };
+    const fail = sync.hantarAkaun(a, arahan);
+    const up = db.prepare('UPDATE pelajar SET pengguna = ?, akaun_aktif = 1, akaun_di_portal = 0, akaun_dikemaskini = ? WHERE emel = ?');
+    tx(() => { for (const x of arahan) up.run(x.pengguna, now(), x.emel); });
+    audit(a, 'JANA_AKAUN_PELAJAR', { bilangan: arahan.length });
+    return { kredensial: hasil, langkau, arahan: fail }; // kata laluan dipaparkan sekali sahaja; tidak disimpan
+  }));
+
+  app.post('/api/accounts/disable', wrap(req => {
+    const a = need(req);
+    const p = db.prepare('SELECT * FROM pelajar WHERE emel = ?').get(String(req.body.emel || '').toLowerCase());
+    if (!p || !p.pengguna) throw new UserError('Pelajar ini tiada akaun.');
+    const fail = sync.hantarAkaun(a, [{ emel: p.emel, pengguna: p.pengguna, aktif: false }]);
+    db.prepare('UPDATE pelajar SET akaun_aktif = 0, akaun_dikemaskini = ? WHERE emel = ?').run(now(), p.emel);
+    audit(a, 'NYAHAKTIF_AKAUN_PELAJAR', p.emel);
+    return { arahan: fail };
+  }));
+
   /* ---------- Uji QR DuitNow sebelum ditampal dalam Sheet ---------- */
   app.post('/api/test-qr', wrap(async req => {
     need(req);
@@ -230,7 +341,8 @@ function createAdminApp() {
       j.value ->> 'saiz' AS saiz, j.value ->> 'qty' AS qty, j.value ->> 'pratempah' AS pratempah, j.value ->> 'harga' AS harga
       FROM pesanan p, json_each(p.item_json) j ORDER BY p.id`,
     stok: 'SELECT sku, nama, tingkatan, kategori, jantina, saiz, harga, stok, pratempah FROM stok ORDER BY susunan',
-    pelajar: 'SELECT emel, nama, no_kp, kelas, tingkatan, aliran, jantina, kediaman, dicipta FROM pelajar ORDER BY tingkatan, kelas, nama',
+    pelajar: 'SELECT emel, nama, no_kp, kelas, tingkatan, aliran, jantina, kediaman, pengguna, akaun_aktif, dicipta FROM pelajar ORDER BY tingkatan, kelas, nama',
+    hajat: `SELECT h.sku, h.nama AS item, h.status, h.masa, h.emel, p.nama, p.kelas FROM hajat h LEFT JOIN pelajar p ON p.emel = h.emel ORDER BY h.sku, h.masa`,
     arahan: 'SELECT * FROM arahan ORDER BY masa',
     audit: 'SELECT * FROM audit ORDER BY id',
   };

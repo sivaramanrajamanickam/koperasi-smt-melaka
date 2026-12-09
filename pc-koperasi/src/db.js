@@ -8,6 +8,7 @@ const { DATA_DIR } = require('./config');
 
 fs.mkdirSync(path.join(DATA_DIR, 'resit'), { recursive: true });
 fs.mkdirSync(path.join(DATA_DIR, 'backup'), { recursive: true });
+fs.mkdirSync(path.join(DATA_DIR, 'lampiran'), { recursive: true });
 
 const DB_FILE = path.join(DATA_DIR, 'koperasi.db');
 const db = new DatabaseSync(DB_FILE);
@@ -40,9 +41,19 @@ CREATE TABLE IF NOT EXISTS admins (
   username TEXT PRIMARY KEY, name TEXT, pass_hash TEXT, salt TEXT, active INTEGER DEFAULT 1, created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS sessions ( token TEXT PRIMARY KEY, kind TEXT, subject TEXT, expires_at INTEGER );
+CREATE TABLE IF NOT EXISTS hajat ( id TEXT PRIMARY KEY, masa TEXT, emel TEXT, sku TEXT, nama TEXT, status TEXT );
+CREATE TABLE IF NOT EXISTS mesej ( id TEXT PRIMARY KEY, emel TEXT, masa TEXT, dari TEXT, oleh TEXT, teks TEXT, lampiran TEXT, dibaca TEXT );
+CREATE INDEX IF NOT EXISTS idx_mesej_emel ON mesej(emel);
+CREATE TABLE IF NOT EXISTS mesej_thread ( emel TEXT PRIMARY KEY, nama TEXT, kelas TEXT, dibaca_admin TEXT );
 CREATE TABLE IF NOT EXISTS meta ( key TEXT PRIMARY KEY, value TEXT );
 CREATE TABLE IF NOT EXISTS audit ( id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, actor TEXT, action TEXT, detail TEXT );
 `);
+
+// Lajur baharu untuk pangkalan data lama (v0.5: akaun log masuk pelajar)
+for (const k of ['pengguna TEXT', 'akaun_aktif INTEGER DEFAULT 0', 'akaun_dikemaskini TEXT', 'akaun_di_portal INTEGER DEFAULT 0']) {
+  try { db.exec('ALTER TABLE pelajar ADD COLUMN ' + k); } catch { /* sudah ada */ }
+}
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_pelajar_pengguna ON pelajar(pengguna)');
 
 let depth = 0;
 function tx(fn) {

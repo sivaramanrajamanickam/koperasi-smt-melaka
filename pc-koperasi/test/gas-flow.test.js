@@ -14,7 +14,7 @@ const stokOf = sku => g.sheets.Stok.rows.find(r => r[0] === sku)[9];
 const pra = sku => g.sheets.Stok.rows.find(r => r[0] === sku)[10];
 
 test('setup & katalog', () => {
-  assert.match(c.setup(), /selesai/);
+  assert.match(c.setup_(), /selesai/);
   assert.ok(fs.existsSync(path.join(sync, 'Koperasi-Sync', 'stok.json')));
   const r = c.muatAwal();
   assert.ok(r.ok, r.ralat);
@@ -68,7 +68,7 @@ test('arahan dari PC: tolak (stok pulang), restock, pelajar', () => {
   fs.writeFileSync(path.join(keluar, '002-b.json'), JSON.stringify({ jenis: 'STOK', sku: 'T4-A3', delta: 10, oleh: 'cikgu' }));
   fs.writeFileSync(path.join(keluar, '003-c.json'), JSON.stringify({ jenis: 'STATUS', pesanan: id, status: 'DIAMBIL', oleh: 'cikgu' }));
   fs.writeFileSync(path.join(keluar, '004-d.json'), JSON.stringify({ jenis: 'PELAJAR', senarai: [{ emel: 'ali@moe-dl.edu.my', nama: 'Ali Bin Abu', kelas: '4 KEJ 1', tingkatan: 'T4', aliran: 'KEJURUTERAAN', jantina: 'LELAKI', kediaman: 'ASRAMA' }] }));
-  c.prosesSync();
+  c.prosesSync_();
   assert.equal(stokOf('T4-D1-LELAKI-M'), 20);
   assert.equal(stokOf('T4-A3'), 30); // 19 + 1 dipulangkan (ditolak) + 10 restock
   const hasil = d => JSON.parse(fs.readFileSync(path.join(sync, 'Koperasi-Sync', 'hasil', d), 'utf8'));
@@ -88,7 +88,7 @@ test('tamat tempoh membatalkan dan memulangkan stok', () => {
   assert.equal(stokOf('T4-A4'), 17);
   const row = g.sheets.Pesanan.rows.find(x => x[0] === r.pesanan.id);
   row[14] = new Date(Date.now() - 1000);
-  c.prosesSync();
+  c.prosesSync_();
   assert.equal(stokOf('T4-A4'), 20);
   assert.equal(g.sheets.Pesanan.rows.find(x => x[0] === r.pesanan.id)[9], 'BATAL');
 });

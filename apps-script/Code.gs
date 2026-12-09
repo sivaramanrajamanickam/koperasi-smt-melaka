@@ -21,7 +21,7 @@
  */
 
 const TZ = 'Asia/Kuala_Lumpur';
-const SH = { STOK: 'Stok', PESANAN: 'Pesanan', PELAJAR: 'Pelajar', LOG: 'LogStok', ALERT: 'Alert', TETAPAN: 'Tetapan' };
+const SH = { STOK: 'Stok', PESANAN: 'Pesanan', PELAJAR: 'Pelajar', LOG: 'LogStok', ALERT: 'Alert', TETAPAN: 'Tetapan', HAJAT: 'Hajat', AKAUN: 'Akaun', MESEJ: 'Mesej' };
 const HDR = {
   Stok: ['SKU', 'ProdukID', 'Tingkatan', 'Kategori', 'Nama', 'Keterangan', 'Jantina', 'Saiz', 'Harga', 'Stok', 'Pratempah',
          'BenarPratempah', 'JejakStok', 'Wajib', 'Aliran', 'UntukJantina', 'Kediaman', 'Aktif', 'Susunan'],
@@ -31,7 +31,13 @@ const HDR = {
   LogStok: ['Masa', 'SKU', 'Perubahan', 'StokBaru', 'Sebab', 'Oleh'],
   Alert: ['Masa', 'SKU', 'Nama', 'Stok', 'Jenis', 'Status'],
   Tetapan: ['Kunci', 'Nilai', 'Keterangan'],
+  Hajat: ['ID', 'Masa', 'Emel', 'SKU', 'Nama', 'Status', 'DimaklumPada'],
+  // Akaun kata laluan (pilihan). HANYA hash PBKDF2 disimpan — kata laluan asal tidak pernah sampai ke Google.
+  Akaun: ['Pengguna', 'Emel', 'Hash', 'Garam', 'Iterasi', 'Aktif', 'Dikemaskini'],
+  // Mesej pelajar <-> admin. Dari = PELAJAR | ADMIN. Dibaca = penerima sudah baca (untuk balasan admin: pelajar)
+  Mesej: ['ID', 'Masa', 'Emel', 'Dari', 'Oleh', 'Teks', 'Lampiran', 'Dibaca'],
 };
+const HJ = { TUNGGU: 'MENUNGGU', MAKLUM: 'DIMAKLUMKAN', BELI: 'DIBELI', BUANG: 'DIBUANG' };
 const ST = {
   TUNGGU: 'MENUNGGU_BAYARAN', HANTAR: 'BAYARAN_DIHANTAR', SAH: 'DISAHKAN', BUNGKUS: 'DIBUNGKUS',
   AMBIL: 'DIAMBIL', TOLAK: 'DITOLAK', BATAL: 'BATAL',
@@ -48,6 +54,8 @@ const BOLEH_TUKAR = {
 };
 
 class RalatPengguna extends Error {}
+class RalatLogin extends RalatPengguna {} // klien perlu papar borang log masuk
+let TOKEN_ = null; // token sesi kata laluan untuk panggilan semasa
 
 /* =====================================================================
  * SETUP
@@ -68,6 +76,9 @@ const TETAPAN_ASAS = [
   ['DUITNOW_PAYLOAD', '', 'Teks penuh QR DuitNow statik koperasi (bermula 0002...)'],
   ['DUITNOW_MOD', 'STATIK', 'STATIK | DINAMIK_UJIKAJI (QR dengan jumlah terisi sendiri — uji dengan QR koperasi dahulu)'],
   ['WAJIB_BERDAFTAR', 'TIDAK', 'YA = hanya pelajar yang disahkan dari PC koperasi boleh membeli'],
+  ['HAJAT_EMEL', 'YA', 'YA = emel pelajar bila barang dalam senarai hajat ada stok semula'],
+  ['PORTAL_URL', '', 'Pautan portal pelajar dalam emel hajat (kosong = URL web app ini)'],
+  ['LOGIN_KATA_LALUAN', 'TIDAK', 'YA = pelajar boleh log masuk dengan nama pengguna & kata laluan yang dicipta admin di PC (perlu deployment kedua). Lihat panduan.'],
 ];
 
 /** "T4=Tingkatan 4, T5=Tingkatan 5" -> [{kod:'T4', label:'Tingkatan 4'}, ...] */
@@ -83,7 +94,21 @@ function infoSekolah_() {
            bankNama: tetapan_('BANK_NAMA'), tingkatan: senarai_('TINGKATAN'), aliran: senarai_('ALIRAN') };
 }
 
-function setup() {
+/**
+ * KESELAMATAN: google.script.run boleh memanggil MANA-MANA fungsi tanpa "_" di hujung.
+ * Fungsi pentadbir (setup, prosesSync, ujiQr) hanya dijalankan oleh pemilik skrip (editor) atau pencetus masa sebenar.
+ */
+function pentadbir_(e) {
+  if (e && e.triggerUid && ScriptApp.getProjectTriggers().some(function (t) { return t.getUniqueId() === String(e.triggerUid); })) return;
+  let a = '', p = '';
+  try { a = Session.getActiveUser().getEmail(); p = Session.getEffectiveUser().getEmail(); } catch (err) {}
+  if (!a || a !== p) throw new Error('Hanya pemilik skrip boleh menjalankan fungsi ini.');
+}
+
+/** Jalankan SEKALI dari editor Apps Script (pilih "setup" > Run) */
+function setup() { pentadbir_(); return setup_(); }
+
+function setup_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   Object.keys(HDR).forEach(function (n) {
     let sh = ss.getSheetByName(n) || ss.insertSheet(n);
@@ -119,7 +144,7 @@ function setup() {
     if (t.getHandlerFunction() === 'prosesSync') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('prosesSync').timeBased().everyMinutes(1).create();
-  prosesSync();
+  prosesSync_();
   return 'Setup selesai.';
 }
 
@@ -133,41 +158,53 @@ function doGet() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL); // boleh di-embed dalam Google Site
 }
 
-/** Emel pelajar yang sedang log masuk (disahkan oleh Google) */
+/**
+ * Emel pelajar yang sedang log masuk.
+ *  1. Akaun DELIMa yang disahkan Google (utama)
+ *  2. Jika LOGIN_KATA_LALUAN = YA: token sesi daripada logMasuk() — dipetakan ke emel MOE pelajar dalam tab Akaun
+ */
 function emel_() {
-  const e = String(Session.getActiveUser().getEmail() || '').toLowerCase();
   const dom = String(tetapan_('DOMAIN') || 'moe-dl.edu.my').toLowerCase();
-  if (!e || !e.endsWith('@' + dom)) throw new RalatPengguna('Sila log masuk dengan akaun @' + dom + ' anda.');
-  return e;
+  let s = '';
+  try { s = String(Session.getActiveUser().getEmail() || '').toLowerCase(); } catch (e) {}
+  if (s && s.endsWith('@' + dom)) return s;
+  if (kataLaluanAktif_()) {
+    const e = TOKEN_ ? emelDariToken_(TOKEN_) : null;
+    if (e) return e;
+    throw new RalatLogin(TOKEN_ ? 'Sesi tamat. Sila log masuk semula.' : 'Sila log masuk.');
+  }
+  throw new RalatPengguna('Sila log masuk dengan akaun @' + dom + ' anda.');
 }
 
-function bungkus_(fn) {
+function bungkus_(fn, tok) {
+  TOKEN_ = typeof tok === 'string' && /^[a-f0-9]{64}$/.test(tok) ? tok : null;
   try {
     return { ok: true, ...fn() };
   } catch (e) {
+    if (e instanceof RalatLogin) return { ok: false, ralat: e.message, perluLogin: true };
     if (e instanceof RalatPengguna) return { ok: false, ralat: e.message };
     console.error(e && e.stack || e);
     return { ok: false, ralat: 'Ralat sistem. Sila cuba lagi.' };
   }
 }
 
-function muatAwal() {
+function muatAwal(tok) {
   return bungkus_(function () {
     const e = emel_();
     return {
-      emel: e, pelajar: profil_(e), katalog: katalogAwam_(),
+      emel: e, pelajar: profil_(e), katalog: katalogAwam_(), hajat: hajatSaya_(e), mesejBaru: mesejBaru_(e), caraLogin: TOKEN_ ? 'KATA_LALUAN' : 'DELIMA',
       tetapan: {
         nama: tetapan_('NAMA_KOPERASI'), namaPendek: infoSekolah_().namaPendek, tingkatan: senarai_('TINGKATAN'), aliran: senarai_('ALIRAN'),
         sesi: tetapan_('SESI'), tempohJam: Number(tetapan_('TEMPOH_TEMPAHAN_JAM')) || 24,
         bank: { nama: tetapan_('BANK_NAMA'), akaun: tetapan_('BANK_AKAUN'), pemilik: tetapan_('BANK_PEMILIK') },
       },
     };
-  });
+  }, tok);
 }
 
-function muatKatalog() { return bungkus_(function () { emel_(); return { katalog: katalogAwam_() }; }); }
+function muatKatalog(tok) { return bungkus_(function () { const e = emel_(); return { katalog: katalogAwam_(), hajat: hajatSaya_(e), mesejBaru: mesejBaru_(e) }; }, tok); }
 
-function simpanProfil(p) {
+function simpanProfil(p, tok) {
   return bungkus_(function () {
     const e = emel_();
     const sh = sheet_(SH.PELAJAR);
@@ -182,10 +219,10 @@ function simpanProfil(p) {
     const row = [e, nama, kelas, p.tingkatan, p.aliran, p.jantina, p.kediaman, 'TIDAK', new Date()];
     if (ada) sh.getRange(ada.baris, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
     return { pelajar: profil_(e) };
-  });
+  }, tok);
 }
 
-function buatPesanan(input) {
+function buatPesanan(input, tok) {
   return bungkus_(function () {
     const e = emel_();
     const pr = profil_(e);
@@ -245,26 +282,28 @@ function buatPesanan(input) {
       tandaStokBerubah_();
       const o = satuPesanan_(id);
       eksportPesanan_(o);
+      tandaHajatDibeli_(e, Object.keys(gabung));
       return { pesanan: awamPesanan_(o), bayaran: infoBayaran_(o) };
     });
-  });
+  }, tok);
 }
 
-function pesananSaya() {
+/** Sejarah penuh pelajar: semua pesanan (termasuk DITOLAK / BATAL) + senarai hajat */
+function pesananSaya(tok) {
   return bungkus_(function () {
     const e = emel_();
-    return { pesanan: bacaPesanan_().filter(function (o) { return o.Emel === e; }).reverse().map(awamPesanan_) };
-  });
+    return { pesanan: bacaPesanan_().filter(function (o) { return o.Emel === e; }).reverse().map(awamPesanan_), hajat: hajatSaya_(e, true) };
+  }, tok);
 }
 
-function bukaPesanan(id) {
+function bukaPesanan(id, tok) {
   return bungkus_(function () {
     const o = milikSaya_(id);
     return { pesanan: awamPesanan_(o), bayaran: infoBayaran_(o) };
-  });
+  }, tok);
 }
 
-function hantarBukti(id, d) {
+function hantarBukti(id, d, tok) {
   return bungkus_(function () {
     const e = emel_();
     const ref = String(d.rujukan || '').trim().toUpperCase();
@@ -293,10 +332,10 @@ function hantarBukti(id, d) {
       eksportPesanan_(baru);
       return { pesanan: awamPesanan_(baru) };
     });
-  });
+  }, tok);
 }
 
-function batalPesanan(id) {
+function batalPesanan(id, tok) {
   return bungkus_(function () {
     const e = emel_();
     return denganKunci_(function () {
@@ -305,13 +344,343 @@ function batalPesanan(id) {
       tukarStatus_(id, ST.BATAL, e, 'Dibatalkan oleh pelajar');
       return { pesanan: awamPesanan_(satuPesanan_(id)) };
     });
+  }, tok);
+}
+
+/* =====================================================================
+ * HAJAT (senarai hajat untuk barang yang habis dijual)
+ *  Pelajar tekan "Maklumkan saya" pada barang HABIS. Bila stok ditambah (PC / Sheet), prosesSync
+ *  menukar hajat kepada DIMAKLUMKAN, menghantar emel (HAJAT_EMEL) dan portal memaparkan notis.
+ *  Hajat bukan tempahan: stok tidak diasingkan — siapa cepat membeli, dia dapat.
+ * ===================================================================== */
+function tambahHajat(sku, tok) {
+  return bungkus_(function () {
+    const e = emel_();
+    if (!profil_(e)) throw new RalatPengguna('Sila lengkapkan profil dahulu.');
+    return denganKunci_(function () {
+      const s = bacaStok_().filter(function (x) { return x.SKU === String(sku); })[0];
+      if (!s || s.Aktif !== 'YA') throw new RalatPengguna('Item tidak wujud.');
+      if (adaStok_(s)) throw new RalatPengguna('Item ini masih ada stok — terus tambah ke troli.');
+      const sh = sheetPasti_(SH.HAJAT);
+      const aktif = bacaJadual_(sh).filter(function (h) { return h.Emel === e && (h.Status === HJ.TUNGGU || h.Status === HJ.MAKLUM); });
+      if (!aktif.some(function (h) { return h.SKU === s.SKU; })) {
+        if (aktif.length >= 20) throw new RalatPengguna('Maksimum 20 barang dalam senarai hajat.');
+        sh.appendRow(['H' + Utilities.getUuid().replace(/-/g, '').slice(0, 10).toUpperCase(), new Date(), e, s.SKU, namaVarian_(s), HJ.TUNGGU, '']);
+        tandaStokBerubah_();
+      }
+      return { hajat: hajatSaya_(e) };
+    });
+  }, tok);
+}
+
+function buangHajat(id, tok) {
+  return bungkus_(function () {
+    const e = emel_();
+    return denganKunci_(function () {
+      const sh = sheetPasti_(SH.HAJAT);
+      const h = bacaJadual_(sh).filter(function (x) { return x.ID === String(id) && x.Emel === e; })[0];
+      if (!h) throw new RalatPengguna('Hajat tidak dijumpai.');
+      sh.getRange(h._baris, HDR.Hajat.indexOf('Status') + 1).setValue(HJ.BUANG);
+      tandaStokBerubah_();
+      return { hajat: hajatSaya_(e) };
+    });
+  }, tok);
+}
+
+/** semua = true: termasuk yang sudah dibeli / dibuang (untuk sejarah) */
+function hajatSaya_(e, semua) {
+  const sh = sheet_(SH.HAJAT);
+  if (!sh) return [];
+  const ikut = {};
+  bacaStok_().forEach(function (s) { ikut[s.SKU] = s; });
+  return bacaJadual_(sh).filter(function (h) { return h.Emel === e && (semua || h.Status === HJ.TUNGGU || h.Status === HJ.MAKLUM); })
+    .reverse().slice(0, 50).map(function (h) {
+      const s = ikut[h.SKU];
+      return { id: h.ID, sku: h.SKU, nama: h.Nama, masa: iso_(h.Masa), status: h.Status, dimaklumPada: iso_(h.DimaklumPada),
+               adaStok: !!(s && s.Aktif === 'YA' && adaStok_(s)) };
+    });
+}
+
+function tandaHajatDibeli_(e, skus) {
+  const sh = sheet_(SH.HAJAT);
+  if (!sh) return;
+  const c = HDR.Hajat.indexOf('Status') + 1;
+  bacaJadual_(sh).forEach(function (h) {
+    if (h.Emel === e && skus.indexOf(h.SKU) >= 0 && (h.Status === HJ.TUNGGU || h.Status === HJ.MAKLUM)) sh.getRange(h._baris, c).setValue(HJ.BELI);
   });
+}
+
+function adaStok_(s) { return s.JejakStok !== 'YA' || s.Stok - ambang_() > 0; }
+function namaVarian_(s) { return s.Nama + (s.Jantina || s.Saiz ? ' (' + [s.Jantina, s.Saiz].filter(String).join(' ') + ')' : ''); }
+
+/** Dipanggil oleh prosesSync bila stok berubah: maklumkan pelajar yang hajatnya kini ada stok */
+function semakHajat_() {
+  const sh = sheet_(SH.HAJAT);
+  if (!sh || sh.getLastRow() < 2) return 0;
+  const ikut = {};
+  bacaStok_().forEach(function (s) { ikut[s.SKU] = s; });
+  const cS = HDR.Hajat.indexOf('Status') + 1, cM = HDR.Hajat.indexOf('DimaklumPada') + 1;
+  const kepada = {};
+  bacaJadual_(sh).forEach(function (h) {
+    const s = ikut[h.SKU];
+    const ada = !!(s && s.Aktif === 'YA' && adaStok_(s));
+    if (h.Status === HJ.TUNGGU && ada) {
+      sh.getRange(h._baris, cS, 1, 2).setValues([[HJ.MAKLUM, new Date()]]);
+      (kepada[h.Emel] = kepada[h.Emel] || []).push(h.Nama);
+    } else if (h.Status === HJ.MAKLUM && !ada) {
+      sh.getRange(h._baris, cS).setValue(HJ.TUNGGU); // habis semula sebelum dibeli: tunggu restock seterusnya
+    }
+  });
+  const pelajar = Object.keys(kepada);
+  if (!pelajar.length || String(tetapan_('HAJAT_EMEL')).toUpperCase() !== 'YA') return pelajar.length;
+  let url = String(tetapan_('PORTAL_URL') || '');
+  if (!url) { try { url = ScriptApp.getService().getUrl(); } catch (e) {} }
+  const nama = tetapan_('NAMA_KOPERASI');
+  pelajar.forEach(function (e) {
+    try {
+      if (MailApp.getRemainingDailyQuota() < 5) return; // simpan kuota; notis dalam portal tetap dipaparkan
+      MailApp.sendEmail({
+        to: e, name: nama, subject: nama + ': barang hajat anda ada stok semula',
+        body: 'Salam,\n\nBarang dalam senarai hajat anda kini ada stok di ' + nama + ':\n\n- ' + kepada[e].join('\n- ') +
+          '\n\nStok terhad dan tidak diasingkan untuk anda. Buat pesanan di portal pelajar secepat mungkin:\n' + url +
+          '\n\nEmel automatik — jangan balas.',
+      });
+    } catch (err) { console.error('Emel hajat: ' + err); }
+  });
+  return pelajar.length;
+}
+
+/* =====================================================================
+ * MESEJ PELAJAR <-> ADMIN
+ *  Satu thread bagi setiap pelajar. Pelajar hantar teks (+ gambar pilihan) dari portal.
+ *  Setiap thread dieksport ke Koperasi-Sync/masuk/MESEJ_<emel>.json (gambar: LAMPIRAN_<id>.<ext>) untuk peti masuk di PC.
+ *  Admin balas dari PC (arahan MESEJ) dan boleh padam sejarah seorang pelajar atau semua (arahan PADAM_MESEJ).
+ * ===================================================================== */
+function mesejSaya(tok) {
+  return bungkus_(function () {
+    const e = emel_();
+    const sh = sheet_(SH.MESEJ);
+    if (!sh) return { mesej: [] };
+    const c = HDR.Mesej.indexOf('Dibaca') + 1;
+    const senarai = bacaJadual_(sh).filter(function (m) { return m.Emel === e; });
+    let baca = false;
+    senarai.forEach(function (m) { if (m.Dari === 'ADMIN' && !m.Dibaca) { sh.getRange(m._baris, c).setValue(new Date()); baca = true; } });
+    if (baca) eksportMesej_(e); // admin nampak "dibaca"
+    return { mesej: senarai.map(function (m) {
+      return { id: m.ID, masa: iso_(m.Masa), dari: m.Dari, teks: m.Teks, lampiran: !!m.Lampiran };
+    }) };
+  }, tok);
+}
+
+function hantarMesej(d, tok) {
+  return bungkus_(function () {
+    const e = emel_();
+    const teks = String((d && d.teks) || '').trim().slice(0, 1500);
+    if (!teks && !(d && d.data)) throw new RalatPengguna('Tulis mesej atau pilih gambar.');
+    let bytes = null, jenis = null;
+    if (d.data) {
+      bytes = Utilities.base64Decode(d.data);
+      if (bytes.length > 5 * 1024 * 1024) throw new RalatPengguna('Gambar melebihi 5 MB.');
+      jenis = jenisFail_(bytes);
+      if (!jenis || jenis.ext === 'pdf') throw new RalatPengguna('Lampiran mesti gambar (JPG/PNG/WEBP).');
+    }
+    const cache = CacheService.getScriptCache(), kHad = 'mesej_' + e;
+    const bil = Number(cache.get(kHad)) || 0;
+    if (bil >= 30) throw new RalatPengguna('Had 30 mesej sehari dicapai. Sila datang ke kaunter koperasi.');
+    cache.put(kHad, String(bil + 1), 21600);
+    return denganKunci_(function () {
+      const id = 'M' + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Utilities.getUuid().slice(0, 4).toUpperCase();
+      let lampiran = '';
+      if (bytes) {
+        lampiran = 'LAMPIRAN_' + id + '.' + jenis.ext;
+        folder_('masuk').createFile(Utilities.newBlob(bytes, jenis.mime, lampiran));
+      }
+      sheetPasti_(SH.MESEJ).appendRow([id, new Date(), e, 'PELAJAR', e, teks, lampiran, '']);
+      eksportMesej_(e);
+      return mesejSaya(TOKEN_);
+    });
+  }, tok);
+}
+
+/** Gambar dalam thread sendiri sahaja */
+function lampiranMesej(id, tok) {
+  return bungkus_(function () {
+    const e = emel_();
+    const sh = sheet_(SH.MESEJ);
+    const m = sh ? bacaJadual_(sh).filter(function (x) { return x.ID === String(id) && x.Emel === e; })[0] : null;
+    if (!m || !m.Lampiran) throw new RalatPengguna('Lampiran tidak dijumpai.');
+    const it = folder_('masuk').getFilesByName(m.Lampiran);
+    if (!it.hasNext()) throw new RalatPengguna('Lampiran tidak dijumpai.');
+    const b = it.next().getBlob();
+    return { mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
+  }, tok);
+}
+
+function mesejBaru_(e) {
+  const sh = sheet_(SH.MESEJ);
+  if (!sh) return 0;
+  return bacaJadual_(sh).filter(function (m) { return m.Emel === e && m.Dari === 'ADMIN' && !m.Dibaca; }).length;
+}
+
+function failMesej_(e) { return 'MESEJ_' + String(e).replace(/[^a-z0-9._-]/gi, '_') + '.json'; }
+
+function eksportMesej_(e) {
+  const sh = sheet_(SH.MESEJ);
+  const senarai = sh ? bacaJadual_(sh).filter(function (m) { return m.Emel === e; }) : [];
+  const p = profil_(e) || {};
+  tulisJson_(folder_('masuk'), failMesej_(e), {
+    versi: Date.now(), emel: e, nama: p.nama || '', kelas: p.kelas || '',
+    mesej: senarai.map(function (m) {
+      return { id: m.ID, masa: iso_(m.Masa), dari: m.Dari, oleh: m.Oleh, teks: m.Teks, lampiran: m.Lampiran, dibaca: iso_(m.Dibaca) };
+    }),
+  });
+}
+
+/** Padam sejarah mesej (dan gambar) bagi senarai emel, atau semua jika emels === null */
+function padamMesej_(emels) {
+  const sh = sheet_(SH.MESEJ);
+  if (!sh) return { bilangan: 0 };
+  const masuk = folder_('masuk');
+  const semua = bacaJadual_(sh), kena = {};
+  let n = 0;
+  for (let i = semua.length - 1; i >= 0; i--) {
+    const m = semua[i];
+    if (emels && emels.indexOf(m.Emel) < 0) continue;
+    if (m.Lampiran) { const it = masuk.getFilesByName(m.Lampiran); while (it.hasNext()) it.next().setTrashed(true); }
+    sh.deleteRow(m._baris);
+    kena[m.Emel] = 1; n++;
+  }
+  (emels || Object.keys(kena)).forEach(function (e) { const it = masuk.getFilesByName(failMesej_(e)); while (it.hasNext()) it.next().setTrashed(true); });
+  return { bilangan: n };
+}
+
+/* =====================================================================
+ * LOG MASUK KATA LALUAN (PILIHAN — LOGIN_KATA_LALUAN = YA)
+ *  - Akaun HANYA dicipta oleh admin di PC koperasi; pelajar tidak boleh mendaftar sendiri.
+ *  - Setiap akaun dipautkan kepada emel MOE pelajar, jadi data & sejarah sama seperti log masuk DELIMa.
+ *  - PC hantar hash PBKDF2-SHA256 + garam sahaja (arahan AKAUN). Kata laluan asal tidak disimpan di mana-mana.
+ *  - Had cubaan: 5 salah bagi satu nama pengguna = kunci 15 minit; had keseluruhan untuk serangan meneka.
+ *  - Sesi: token rawak 256-bit dalam CacheService, tamat 6 jam; satu sesi aktif bagi setiap pelajar.
+ * ===================================================================== */
+function kataLaluanAktif_() { return String(tetapan_('LOGIN_KATA_LALUAN')).toUpperCase() === 'YA'; }
+
+function logMasuk(pengguna, kataLaluan) {
+  return bungkus_(function () {
+    if (!kataLaluanAktif_()) throw new RalatPengguna('Log masuk kata laluan tidak diaktifkan. Guna akaun DELIMa.');
+    const u = String(pengguna || '').trim().toLowerCase().slice(0, 40), p = String(kataLaluan || '').slice(0, 128);
+    if (!u || !p) throw new RalatPengguna('Isi nama pengguna dan kata laluan.');
+    const cache = CacheService.getScriptCache();
+    const kU = 'gagal_' + u, kG = 'gagalG_' + Math.floor(Date.now() / 600000);
+    if ((Number(cache.get(kU)) || 0) >= 5) throw new RalatPengguna('Terlalu banyak cubaan salah. Cuba lagi selepas 15 minit atau hubungi guru koperasi.');
+    if ((Number(cache.get(kG)) || 0) >= 200) throw new RalatPengguna('Terlalu banyak cubaan log masuk. Cuba lagi sebentar.');
+    const sh = sheet_(SH.AKAUN);
+    const a = sh ? bacaJadual_(sh).filter(function (x) { return String(x.Pengguna).toLowerCase() === u; })[0] : null;
+    let sah = false;
+    if (a && String(a.Aktif).toUpperCase() === 'YA' && a.Hash) {
+      sah = samaMasa_(pbkdf2_(p, String(a.Garam), Number(a.Iterasi) || 2000), String(a.Hash).toLowerCase());
+    } else {
+      pbkdf2_(p, '00000000000000000000000000000000', 2000); // masa respons sama: tidak dedahkan sama ada nama pengguna wujud
+    }
+    if (!sah) {
+      cache.put(kU, String((Number(cache.get(kU)) || 0) + 1), 900);
+      cache.put(kG, String((Number(cache.get(kG)) || 0) + 1), 600);
+      throw new RalatPengguna('Nama pengguna atau kata laluan salah.');
+    }
+    cache.remove(kU);
+    const emel = String(a.Emel).toLowerCase();
+    const lama = cache.get('sesiU_' + emel);
+    if (lama) cache.remove('sesi_' + lama);
+    const tok = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
+    cache.put('sesi_' + tok, emel, 21600);
+    cache.put('sesiU_' + emel, tok, 21600);
+    return { token: tok };
+  });
+}
+
+function logKeluar(tok) {
+  return bungkus_(function () {
+    if (TOKEN_) {
+      const cache = CacheService.getScriptCache(), e = cache.get('sesi_' + TOKEN_);
+      cache.remove('sesi_' + TOKEN_);
+      if (e && cache.get('sesiU_' + e) === TOKEN_) cache.remove('sesiU_' + e);
+    }
+    return {};
+  }, tok);
+}
+
+function emelDariToken_(tok) {
+  const cache = CacheService.getScriptCache();
+  const e = cache.get('sesi_' + tok);
+  return e && cache.get('sesiU_' + e) === tok ? e : null;
+}
+
+function tamatSesi_(emel) {
+  const cache = CacheService.getScriptCache(), t = cache.get('sesiU_' + emel);
+  if (t) cache.remove('sesi_' + t);
+  cache.remove('sesiU_' + emel);
+}
+
+/** PBKDF2-HMAC-SHA256, 32 bait. Sama dengan crypto.pbkdf2Sync(kl, Buffer.from(garamHex,'hex'), iter, 32, 'sha256') di PC */
+function pbkdf2_(kl, garamHex, iter) {
+  const kunci = Utilities.newBlob(String(kl)).getBytes();
+  const garam = [];
+  for (let i = 0; i + 1 < garamHex.length; i += 2) { const b = parseInt(garamHex.substr(i, 2), 16); garam.push(b > 127 ? b - 256 : b); }
+  let u = Utilities.computeHmacSha256Signature(garam.concat([0, 0, 0, 1]), kunci);
+  const t = u.slice();
+  for (let n = 1; n < iter; n++) {
+    u = Utilities.computeHmacSha256Signature(u, kunci);
+    for (let j = 0; j < t.length; j++) t[j] ^= u[j];
+  }
+  return t.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function samaMasa_(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+/** Arahan AKAUN dari PC: cipta / tukar kata laluan / nyahaktif. Tulis sekali gus (pukal) */
+function simpanAkaun_(senarai) {
+  const sh = sheetPasti_(SH.AKAUN);
+  const dom = '@' + String(tetapan_('DOMAIN')).toLowerCase();
+  const v = sh.getDataRange().getValues();
+  const h = v[0], c = kol_(HDR.Akaun);
+  const baris = v.slice(1).filter(function (r) { return r[0] !== ''; });
+  const ralat = [];
+  let ok = 0;
+  (senarai || []).forEach(function (a) {
+    const u = String(a.pengguna || '').trim().toLowerCase(), e = String(a.emel || '').trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,40}$/.test(u)) return ralat.push(u + ': nama pengguna tidak sah');
+    if (!e.endsWith(dom)) return ralat.push(u + ': emel mesti ' + dom);
+    const iU = baris.findIndex(function (r) { return String(r[c.Pengguna]).toLowerCase() === u; });
+    if (iU >= 0 && String(baris[iU][c.Emel]).toLowerCase() !== e) return ralat.push(u + ': nama pengguna sudah digunakan pelajar lain');
+    const iE = baris.findIndex(function (r) { return String(r[c.Emel]).toLowerCase() === e; });
+    if (a.aktif === false) {
+      if (iE >= 0) { baris[iE][c.Aktif] = 'TIDAK'; baris[iE][c.Hash] = ''; baris[iE][c.Dikemaskini] = new Date(); }
+    } else {
+      if (!/^[0-9a-f]{64}$/.test(String(a.hash)) || !/^[0-9a-f]{32}$/.test(String(a.garam))) return ralat.push(u + ': hash tidak sah');
+      const it = Math.floor(Number(a.iterasi));
+      if (!(it >= 1000 && it <= 100000)) return ralat.push(u + ': iterasi tidak sah');
+      const row = [u, e, a.hash, a.garam, it, 'YA', new Date()];
+      if (iE >= 0) baris[iE] = row; else baris.push(row); // satu akaun bagi setiap pelajar: nama pengguna lama diganti
+    }
+    tamatSesi_(e);
+    ok++;
+  });
+  if (v.length > 1) sh.getRange(2, 1, v.length - 1, h.length).clearContent();
+  if (baris.length) sh.getRange(2, 1, baris.length, h.length).setValues(baris);
+  return { bilangan: ok, ralat: ralat };
 }
 
 /* =====================================================================
  * SEGERAK DENGAN PC KOPERASI (pencetus setiap minit)
  * ===================================================================== */
-function prosesSync() {
+/** Pencetus setiap minit */
+function prosesSync(e) { pentadbir_(e); prosesSync_(); }
+
+function prosesSync_() {
   denganKunci_(function () {
     // 1. Arahan daripada PC
     const keluar = folder_('keluar'), selesai = keluar.getFoldersByName('selesai').next();
@@ -328,10 +697,11 @@ function prosesSync() {
       } catch (e) {
         hasil = { ok: false, ralat: String(e.message || e) };
       }
-      hasil.arahan = cmd || f.getName();
+      const rahsia = cmd && cmd.jenis === 'AKAUN';
+      hasil.arahan = rahsia ? { jenis: 'AKAUN', bilangan: (cmd.senarai || []).length } : (cmd || f.getName());
       hasil.masa = new Date().toISOString();
       folder_('hasil').createFile(f.getName(), JSON.stringify(hasil), 'application/json');
-      f.moveTo(selesai);
+      if (rahsia) f.setTrashed(true); else f.moveTo(selesai); // hash kata laluan tidak disimpan dalam Drive
     });
 
     // 2. Batalkan tempahan yang tamat tempoh
@@ -342,7 +712,11 @@ function prosesSync() {
       }
     });
 
-    // 3. Salinan stok untuk PC (hanya jika berubah)
+    // 3. Stok bertambah? Maklumkan pelajar yang ada hajat
+    const cache = CacheService.getScriptCache();
+    if (cache.get('hajat_semak')) { cache.remove('hajat_semak'); semakHajat_(); }
+
+    // 4. Salinan stok untuk PC (hanya jika berubah)
     eksportStok_(false);
   });
 }
@@ -386,6 +760,22 @@ function jalankanArahan_(c) {
       if (baru.length) sh.getRange(sh.getLastRow() + 1, 1, baru.length, baru[0].length).setValues(baru);
       return { bilangan: (c.senarai || []).length };
     }
+    case 'AKAUN': {
+      const r = simpanAkaun_(c.senarai);
+      tandaStokBerubah_(); // stok.json membawa senarai akaun aktif (tanpa hash) untuk tanda ✓ di PC
+      return r;
+    }
+    case 'MESEJ': {
+      const e = String(c.emel || '').toLowerCase(), teks = String(c.teks || '').trim().slice(0, 3000);
+      if (!e || !teks) throw new Error('Mesej kosong');
+      const sh = sheetPasti_(SH.MESEJ);
+      const id = 'M' + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Utilities.getUuid().slice(0, 4).toUpperCase();
+      sh.appendRow([id, new Date(), e, 'ADMIN', oleh, teks, '', '']);
+      eksportMesej_(e);
+      return { id: id, emel: e };
+    }
+    case 'PADAM_MESEJ':
+      return padamMesej_(c.semua === true ? null : (c.emel || []).map(function (x) { return String(x).toLowerCase(); }));
     case 'EKSPORT_SEMULA':
       bacaPesanan_().forEach(eksportPesanan_);
       eksportStok_(true);
@@ -519,7 +909,7 @@ function eksportPesanan_(o) {
   tulisJson_(folder_('masuk'), o.ID + '.json', data);
 }
 
-function tandaStokBerubah_() { CacheService.getScriptCache().put('stok_berubah', '1', 21600); }
+function tandaStokBerubah_() { CacheService.getScriptCache().putAll({ stok_berubah: '1', hajat_semak: '1' }, 21600); }
 
 function eksportStok_(paksa) {
   const cache = CacheService.getScriptCache();
@@ -534,6 +924,11 @@ function eksportStok_(paksa) {
                jejakStok: s.JejakStok === 'YA', aktif: s.Aktif === 'YA' };
     }),
     alert: alert,
+    // Hajat aktif (untuk admin PC: permintaan barang yang habis)
+    hajat: (sheet_(SH.HAJAT) ? bacaJadual_(sheet_(SH.HAJAT)) : []).filter(function (h) { return h.Status === HJ.TUNGGU || h.Status === HJ.MAKLUM; })
+      .map(function (h) { return { id: h.ID, masa: iso_(h.Masa), emel: h.Emel, sku: h.SKU, nama: h.Nama, status: h.Status }; }),
+    akaun: (sheet_(SH.AKAUN) ? bacaJadual_(sheet_(SH.AKAUN)) : []).filter(function (a) { return String(a.Aktif).toUpperCase() === 'YA'; })
+      .map(function (a) { return { pengguna: a.Pengguna, emel: a.Emel }; }),
   };
   tulisJson_(DriveApp.getFolderById(tetapan_('FOLDER_SYNC')), 'stok.json', data);
   cache.remove('stok_berubah');
@@ -588,6 +983,7 @@ function qrDenganJumlah_(payload, jumlah, ref) {
 
 /** Uji dari editor: tukar nilai di bawah dan jalankan */
 function ujiQr() {
+  pentadbir_();
   const p = String(tetapan_('DUITNOW_PAYLOAD') || '');
   console.log('Statik : ' + p);
   console.log('Dinamik: ' + qrDenganJumlah_(p, 1, 'KOPUJIAN0001'));
@@ -597,6 +993,12 @@ function ujiQr() {
  * PEMBANTU
  * ===================================================================== */
 function sheet_(n) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(n); }
+/** Tab baharu (Hajat/Akaun) dicipta sendiri pada pemasangan lama */
+function sheetPasti_(n) {
+  let sh = sheet_(n);
+  if (!sh) { sh = SpreadsheetApp.getActiveSpreadsheet().insertSheet(n); sh.appendRow(HDR[n]); sh.setFrozenRows(1); }
+  return sh;
+}
 function kol_(h) { const o = {}; h.forEach(function (k, i) { o[k] = i; }); return o; }
 function adaTarikh_(d) { return Object.prototype.toString.call(d) === '[object Date]' && !isNaN(d.getTime()); }
 function iso_(d) { return adaTarikh_(d) ? d.toISOString() : (d || ''); }

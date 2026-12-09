@@ -28,6 +28,10 @@ Sumber: [Apps Script quotas](https://developers.google.com/apps-script/guides/se
 2. Pautan pendek / kod QR ke URL `/exec` untuk ditampal di papan kenyataan atau kumpulan WhatsApp kelas.
 3. URL `/exec` tidak berubah selagi deployment yang sama dikemas kini (*Manage deployments → New version*). URL hanya berubah apabila guru baharu membuat deployment baharu semasa serah tugas.
 
+## Pelajar tanpa akaun DELIMa (pilihan)
+
+URL utama (*Anyone within moe-dl.edu.my*) hanya boleh dibuka oleh akaun DELIMa. Untuk pelajar yang tidak dapat guna DELIMa, aktifkan log masuk kata laluan (`LOGIN_KATA_LALUAN = YA`) dan buat **deployment kedua** dengan akses **Anyone**. Halaman itu boleh dibuka dari internet tetapi semua data memerlukan nama pengguna & kata laluan yang dicipta admin di PC (hash PBKDF2, had cubaan, sesi 6 jam). Masih dihoskan oleh Google — tiada Cloudflare atau pelayan. Butiran: `PANDUAN-LENGKAP.md` Bahagian F3.
+
 ## Portal admin (PC koperasi)
 Tidak perlu hosting. Ia berjalan dalam PC koperasi (http://localhost:3001) dan hanya boleh dibuka dari PC itu
 (atau rangkaian sekolah jika dipilih semasa pemasangan).

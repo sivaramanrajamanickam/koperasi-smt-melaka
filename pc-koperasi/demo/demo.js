@@ -33,7 +33,7 @@ const { load } = require('./gas-sim');
 /* ---------------- "Google" (Apps Script dalam simulator) ---------------- */
 const gas = load([path.join(GAS_DIR, 'Sekolah.gs'), path.join(GAS_DIR, 'Seed.gs'), path.join(GAS_DIR, 'Code.gs')], { syncRoot: DEMO, userEmail: '' });
 gas.ctx.__sheetUrl = `http://localhost:${STUDENT_PORT}/sheet`;
-gas.ctx.setup();
+gas.ctx.setup_();
 // QR DuitNow REKAAN untuk demo (bukan akaun sebenar) — mod dinamik supaya jumlah & no. pesanan dimasukkan
 (function () {
   const c = gas.ctx;
@@ -52,7 +52,8 @@ const PELAJAR_DEMO = [
   { emel: 'meiling.demo@moe-dl.edu.my', nama: 'Tan Mei Ling (Demo)', no_kp: '090404040004', kelas: '4 SP 1', tingkatan: 'T4', aliran: 'SAINS_PERTANIAN', jantina: 'PEREMPUAN', kediaman: 'ASRAMA' },
 ];
 const AKAUN_DEMO = [...PELAJAR_DEMO.map(p => ({ emel: p.emel, nama: p.nama })),
-  { emel: 'pelajar.baru@moe-dl.edu.my', nama: 'Pelajar baru (belum berdaftar)' }];
+  { emel: 'pelajar.baru@moe-dl.edu.my', nama: 'Pelajar baru (belum berdaftar)' },
+  { emel: '-', nama: 'Tiada DELIMa — log masuk kata laluan (ali.demo / Demo1234)' }];
 
 /** PDF ringkas sebagai "slip bank" rekaan */
 function slipPdf(baris) {
@@ -79,6 +80,7 @@ const auth = require('../src/auth');
 const sync = require('../src/sync');
 const { db, now } = require('../src/db');
 const { createAdminApp } = require('../src/admin-server');
+const akaun = require('../src/akaun');
 
 function senario() {
   sync.runOnce(); // tarik stok.json pertama
@@ -90,7 +92,7 @@ function senario() {
   // Stok rendah untuk tunjuk alert & pratempah
   sync.ubahStok('demo', 'T4-C3', -17, 'Demo: stok awal sebenar');
   sync.ubahStok('demo', 'T4-D1-PEREMPUAN-M', -18, 'Demo: stok awal sebenar');
-  gas.ctx.prosesSync();
+  gas.ctx.prosesSync_();
 
   const pesan = (emel, item, penjaga) => sebagai(emel, c => pastikan(c.buatPesanan({ penjaga, telefon: '012-3456789', item })).pesanan);
   const bayar = (emel, o, ref) => sebagai(emel, c => pastikan(c.hantarBukti(o.id, { rujukan: ref, masa: '2026-12-09T09:30',
@@ -122,9 +124,25 @@ function senario() {
   sync.runOnce();
   sync.tukarStatus('demo', oSiti.id, 'DISAHKAN');
   sync.tukarStatus('demo', oMei.id, 'DISAHKAN');
-  gas.ctx.prosesSync();
+  gas.ctx.prosesSync_();
   sync.tukarStatus('demo', oMei.id, 'DIBUNGKUS');
-  gas.ctx.prosesSync();
+  gas.ctx.prosesSync_();
+  sync.runOnce();
+
+  // Hajat: set papan lukis T4 habis dijual; Siti & Ali minta dimaklumkan
+  sync.ubahStok('demo', 'T4-C3', -1, 'Demo: habis');
+  gas.ctx.prosesSync_();
+  sebagai('siti.demo@moe-dl.edu.my', c => pastikan(c.tambahHajat('T4-C3')));
+  sebagai('ali.demo@moe-dl.edu.my', c => pastikan(c.tambahHajat('T4-C3')));
+  // Mesej pelajar <-> admin
+  sebagai('ali.demo@moe-dl.edu.my', c => pastikan(c.hantarMesej({ teks: 'Cikgu, baju korporat saiz L lelaki bila ada stok baru? Saya nak tukar saiz.' })));
+  sync.balasMesej('demo', 'ali.demo@moe-dl.edu.my', 'Stok baru dijangka minggu depan. Datang ke kaunter koperasi waktu rehat untuk tukar saiz ya.');
+  sebagai('siti.demo@moe-dl.edu.my', c => pastikan(c.hantarMesej({ teks: 'Saya sudah bayar tapi status masih menunggu semakan. Boleh semak?' })));
+  // Log masuk kata laluan (pilihan) diaktifkan dalam demo; akaun dicipta seperti butang "Akaun" di portal admin
+  gas.sheets.Tetapan.rows.find(r => r[0] === 'LOGIN_KATA_LALUAN')[1] = 'YA';
+  sync.hantarAkaun('demo', [{ emel: 'ali.demo@moe-dl.edu.my', pengguna: 'ali.demo', ...akaun.hash('Demo1234') }]);
+  db.prepare("UPDATE pelajar SET pengguna = 'ali.demo', akaun_aktif = 1 WHERE emel = 'ali.demo@moe-dl.edu.my'").run();
+  gas.ctx.prosesSync_();
   sync.runOnce();
 }
 senario();
@@ -151,7 +169,7 @@ const SHIM = `<script>
 
 function bannerDemo(emel) {
   return `<div style="background:#111827;color:#fff;padding:8px 14px;font:13px system-ui;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-  <b>MOD DEMO</b> — Dalam sistem sebenar, pelajar log masuk automatik dengan akaun DELIMa. Log masuk sebagai:
+  <b>MOD DEMO</b> — Dalam sistem sebenar, pelajar log masuk automatik dengan akaun DELIMa (atau kata laluan daripada koperasi, jika diaktifkan). Log masuk sebagai:
   <select onchange="document.cookie='demo_user='+encodeURIComponent(this.value)+';path=/';localStorage.clear();location.reload()" style="padding:4px">
     ${AKAUN_DEMO.map(a => `<option value="${a.emel}" ${a.emel === emel ? 'selected' : ''}>${a.nama} — ${a.emel}</option>`).join('')}
   </select>
@@ -168,10 +186,12 @@ app.get('/', (req, res) => {
   res.type('html').send(html);
 });
 
-const DIBENAR = ['muatAwal', 'muatKatalog', 'simpanProfil', 'buatPesanan', 'pesananSaya', 'bukaPesanan', 'hantarBukti', 'batalPesanan'];
+const DIBENAR = ['muatAwal', 'muatKatalog', 'simpanProfil', 'buatPesanan', 'pesananSaya', 'bukaPesanan', 'hantarBukti', 'batalPesanan',
+  'tambahHajat', 'buangHajat', 'mesejSaya', 'hantarMesej', 'lampiranMesej', 'logMasuk', 'logKeluar'];
 app.post('/gs/:fn', (req, res) => {
   if (!DIBENAR.includes(req.params.fn)) return res.status(404).json({ ok: false, ralat: 'Fungsi tidak wujud' });
-  try { res.json(sebagai(kuki(req) || AKAUN_DEMO[0].emel, c => c[req.params.fn](...(req.body || [])))); }
+  const u = kuki(req) === '-' ? '' : kuki(req) || AKAUN_DEMO[0].emel; // '-' = tiada sesi DELIMa
+  try { res.json(sebagai(u, c => c[req.params.fn](...(req.body || [])))); }
   catch (e) { console.error(e); res.json({ ok: false, ralat: String(e.message) }); }
 });
 
@@ -208,5 +228,5 @@ app.listen(STUDENT_PORT, '127.0.0.1', () => {
 });
 
 createAdminApp().listen(Number(process.env.ADMIN_PORT), '127.0.0.1');
-setInterval(() => { try { gas.ctx.prosesSync(); } catch (e) { console.error('prosesSync:', e.message); } }, 5000);
+setInterval(() => { try { gas.ctx.prosesSync_(); } catch (e) { console.error('prosesSync:', e.message); } }, 5000);
 setInterval(() => { try { sync.runOnce(); } catch (e) { console.error('segerak PC:', e.message); } }, 3000);

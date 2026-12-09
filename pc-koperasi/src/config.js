@@ -20,4 +20,6 @@ module.exports = {
   ADMIN_PORT: Number(env('ADMIN_PORT', 3001)),
   ALLOWED_DOMAIN: env('ALLOWED_DOMAIN', 'moe-dl.edu.my').toLowerCase(),
   SYNC_INTERVAL_MS: Number(env('SYNC_INTERVAL_MS', 10000)),
+  // Log masuk kata laluan pelajar (pilihan). Iterasi PBKDF2: lebih tinggi = lebih selamat tetapi log masuk di Apps Script lebih perlahan.
+  KATA_LALUAN_ITERASI: Math.min(100000, Math.max(1000, Number(env('KATA_LALUAN_ITERASI', 2000)) || 2000)),
 };

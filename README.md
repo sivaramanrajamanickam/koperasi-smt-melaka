@@ -36,6 +36,14 @@ Sistem jualan keperluan sekolah & asrama untuk Koperasi SMT Melaka (Sesi 2026).
 | Data dalam PC | Pangkalan data pelajar penuh (No. KP), arkib slip, log audit, backup — dalam `pc-koperasi/data/` |
 | Admin bertukar | Akaun admin PC boleh ditambah/dinyahaktif; Sheet dikongsi dari akaun koperasi (bukan akaun peribadi) |
 
+## Ciri pelajar (v0.5)
+
+- **Carian & susunan katalog**: cari nama barang, susun ikut nama atau harga.
+- **Hajat**: "🔔 Maklumkan saya" pada barang habis; notis dalam portal + emel bila stok ditambah. Admin nampak permintaan setiap barang.
+- **Sejarah penuh**: semua pesanan termasuk yang ditolak/batal (dengan sebab), dan senarai hajat.
+- **Mesej**: satu thread pelajar ↔ koperasi (teks + gambar); admin balas dan boleh padam sejarah seorang pelajar atau semua.
+- **Log masuk kata laluan (pilihan, mati secara lalai)**: akaun dicipta admin sahaja, dipautkan kepada emel MOE; hash PBKDF2-SHA256, had cubaan, sesi 6 jam. Perlu deployment kedua "Anyone" — lihat `docs/PANDUAN-LENGKAP.md` Bahagian F3.
+
 ## Kandungan repo
 
 | Folder | Isi |
