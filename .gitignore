@@ -1,0 +1,7 @@
+node_modules/
+pc-koperasi/data/
+pc-koperasi/demo-data/
+pc-koperasi/.env
+*.db
+*.db-wal
+*.db-shm

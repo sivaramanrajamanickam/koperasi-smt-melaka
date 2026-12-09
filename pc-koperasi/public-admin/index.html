@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal Admin Koperasi</title>
+<style>
+  :root { --o:#ee5a24; --g:#1e2235; --k:#6b7280; --h:#16a34a; --m:#dc2626; --y:#b45309; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#f6f7fb; color:#111827; }
+  header { background:var(--g); color:#fff; padding:12px 20px; display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:17px; margin:0; flex:1; } header small { opacity:.75; }
+  .wrap { max-width:1300px; margin:0 auto; padding:16px; }
+  .kad { background:#fff; border-radius:14px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:14px; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .tab { border:0; background:#fff; padding:9px 15px; border-radius:999px; cursor:pointer; font-weight:600; color:var(--g); box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .tab.on { background:var(--o); color:#fff; }
+  .badge { display:inline-block; min-width:20px; padding:1px 7px; border-radius:999px; background:var(--m); color:#fff; font-size:12px; margin-left:4px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:14px; }
+  .stats .kad { margin:0; cursor:pointer; } .stats b { display:block; font-size:26px; } .stats span { color:var(--k); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:7px; border-bottom:1px solid #eef0f4; vertical-align:top; }
+  th { background:#fafafa; font-size:11.5px; text-transform:uppercase; color:var(--k); position:sticky; top:0; }
+  .b { border:0; padding:6px 10px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; margin:2px 2px 2px 0; }
+  .b-h { background:var(--h); color:#fff; } .b-y { background:#f59e0b; color:#fff; } .b-k { background:#e5e7eb; }
+  .b-m { background:var(--m); color:#fff; } .b-o { background:var(--o); color:#fff; }
+  input, select, textarea { padding:7px 9px; border:1px solid #d1d5db; border-radius:8px; font-size:14px; font-family:inherit; }
+  label { font-size:12px; font-weight:700; color:var(--k); display:block; margin:10px 0 4px; }
+  .st { padding:2px 8px; border-radius:6px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .st-MENUNGGU_BAYARAN { background:#fef3c7; color:var(--y);} .st-BAYARAN_DIHANTAR { background:#dbeafe; color:#1d4ed8; }
+  .st-DISAHKAN { background:#dcfce7; color:#15803d; } .st-DIBUNGKUS { background:#fde68a; color:#92400e; }
+  .st-DIAMBIL { background:#e5e7eb; color:#374151; } .st-DITOLAK, .st-BATAL { background:#fee2e2; color:#b91c1c; }
+  .alertbar { background:#fee2e2; color:#991b1b; border:1px solid #fecaca; padding:10px 14px; border-radius:10px; margin-bottom:14px; }
+  .habis td { background:#fff1f2; }
+  .muted { color:var(--k); font-size:12px; } .ralat { color:var(--m); font-weight:600; }
+  .hidden { display:none !important; }
+  .center { max-width:380px; margin:70px auto; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  #toast { position:fixed; bottom:16px; right:16px; background:var(--g); color:#fff; padding:10px 14px; border-radius:10px; display:none; z-index:30; }
+  .modal { position:fixed; inset:0; background:rgba(17,24,39,.55); display:none; align-items:flex-start; justify-content:center; padding:20px 10px; overflow:auto; z-index:20; }
+  .modal.on { display:flex; } .modal .kad { width:100%; max-width:900px; }
+  .proof { max-width:100%; max-height:70vh; border:1px solid #e5e7eb; border-radius:10px; }
+  .g2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; } @media (max-width:800px){ .g2 { grid-template-columns:1fr; } }
+</style><style>.pend { font-size:11px; color:#1d4ed8; } .syncok { color:#15803d; } .syncbad { color:#b91c1c; }</style>
+</head>
+<body>
+<header><h1>Portal Admin Koperasi <small>— PC koperasi</small></h1><small id="syncKecil"></small><small id="siapa"></small>
+  <button class="b b-k hidden" id="btnKeluar" onclick="keluar()">Log keluar</button></header>
+
+<div id="v-masuk" class="hidden"><div class="kad center">
+  <h3 style="margin-top:0" id="masukTajuk">Log masuk admin</h3>
+  <p class="muted" id="masukNota"></p>
+  <div id="fSetupNama" class="hidden"><label>Nama penuh</label><input id="mNama" style="width:100%"></div>
+  <label>Nama pengguna</label><input id="mUser" style="width:100%" autocomplete="username">
+  <label>Kata laluan</label><input id="mPass" type="password" style="width:100%" autocomplete="current-password">
+  <p id="mErr" class="ralat"></p>
+  <button class="b b-o" style="width:100%;padding:10px" onclick="masuk()">Masuk</button>
+</div></div>
+
+<div id="v-app" class="wrap hidden">
+  <div id="syncbar" class="alertbar hidden"></div>
+  <div id="alertbar" class="alertbar hidden"></div>
+  <div class="stats">
+    <div class="kad" onclick="keTab('pesanan','BAYARAN_DIHANTAR')"><b id="sSemak">0</b><span>Bukti bayaran perlu disemak</span></div>
+    <div class="kad" onclick="keTab('pesanan','DISAHKAN')"><b id="sBungkus">0</b><span>Disahkan — perlu dibungkus</span></div>
+    <div class="kad" onclick="keTab('pesanan','DIBUNGKUS')"><b id="sAmbil">0</b><span>Sedia untuk diambil</span></div>
+    <div class="kad" onclick="keTab('pesanan','MENUNGGU_BAYARAN')"><b id="sTunggu">0</b><span>Menunggu bayaran pelajar</span></div>
+    <div class="kad" onclick="keTab('stok')"><b id="sPra">0</b><span>Unit pratempah (stok bayangan)</span></div>
+    <div class="kad"><b id="sJualan">RM 0</b><span>Jualan disahkan</span></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-t="pesanan">Pesanan</button>
+    <button class="tab" data-t="stok">Stok</button>
+    <button class="tab" data-t="alert">Alert <span class="badge" id="bAlert">0</span></button>
+    <button class="tab" data-t="pelajar">Pelajar</button>
+    <button class="tab" data-t="segerak">Segerak & QR</button>
+    <button class="tab" data-t="admin">Admin & Backup</button>
+  </div>
+
+  <section id="t-pesanan" class="kad">
+    <div class="row" style="margin-bottom:10px">
+      <select id="fStatus" onchange="muatPesanan()">
+        <option value="">Semua status</option><option value="BAYARAN_DIHANTAR">Bukti dihantar (perlu semak)</option>
+        <option value="MENUNGGU_BAYARAN">Menunggu bayaran</option><option value="DISAHKAN">Disahkan</option>
+        <option value="DIBUNGKUS">Dibungkus</option><option value="DIAMBIL">Diambil</option>
+        <option value="DITOLAK">Ditolak</option><option value="BATAL">Batal</option>
+      </select>
+      <input id="fCari" placeholder="Cari ID / nama / emel / kelas / no. rujukan bank" style="flex:1;min-width:220px" oninput="clearTimeout(window._c);window._c=setTimeout(muatPesanan,300)">
+      <button class="b b-k" onclick="muatSemua()">↻</button>
+    </div>
+    <div style="overflow:auto;max-height:70vh"><table>
+      <thead><tr><th>Pesanan</th><th>Pelajar</th><th>Item</th><th>Bayaran</th><th>Status</th><th>Tindakan</th></tr></thead>
+      <tbody id="tbPesanan"></tbody></table></div>
+  </section>
+
+  <section id="t-stok" class="kad hidden">
+    <p class="muted">Stok sebenar disimpan dalam <a id="lnkSheet1" target="_blank">Google Sheet (tab Stok)</a>. Jadual ini salinan terkini.
+      Stok ≤ <b id="ambang"></b> = pelajar nampak "Habis Dijual". Tambah/tolak stok di sini dihantar ke Sheet (±1 minit).
+      Untuk ubah harga, nama atau tambah produk baru, ubah terus dalam Sheet.</p>
+    <div class="row" style="margin-bottom:8px"><input id="sCari" placeholder="Cari produk / SKU" oninput="lukisStok()" style="flex:1">
+      <label style="margin:0"><input type="checkbox" id="sHabis" onchange="lukisStok()"> Habis / rendah / pratempah sahaja</label></div>
+    <div style="overflow:auto;max-height:65vh"><table>
+      <thead><tr><th>Produk</th><th>SKU</th><th>Harga</th><th>Stok</th><th>Boleh jual</th><th>Pratempah</th><th>Tambah / tolak stok</th></tr></thead>
+      <tbody id="tbStok"></tbody></table></div>
+  </section>
+
+  <section id="t-alert" class="kad hidden">
+    <p class="muted">Alert ditutup secara automatik bila stok ditambah melebihi ambang.</p>
+    <table><thead><tr><th>Masa</th><th>Item</th><th>Stok</th><th>Jenis</th><th></th></tr></thead><tbody id="tbAlert"></tbody></table>
+  </section>
+
+  <section id="t-pelajar" class="kad hidden">
+    <div class="g2">
+      <div>
+        <h4 style="margin-top:0">Pangkalan data pelajar (disimpan dalam PC ini sahaja)</h4>
+        <p class="muted">No. MyKad tidak dihantar ke Google. Portal dalam talian hanya menerima nama, kelas dan tingkatan pelajar yang disahkan.</p>
+        <input id="pCari" placeholder="Cari nama / emel / kelas / MyKad" style="width:100%" oninput="clearTimeout(window._p);window._p=setTimeout(muatPelajar,300)">
+      </div>
+      <div>
+        <h4 style="margin-top:0">Import senarai pelajar (CSV)</h4>
+        <p class="muted">Baris pertama: <code>emel,nama,no_kp,kelas,tingkatan,aliran,jantina,kediaman</code></p>
+        <input type="file" id="csvFail" accept=".csv,text/csv"> <button class="b b-o" onclick="importCsv()">Import</button>
+        <div id="csvHasil" class="muted"></div>
+      </div>
+    </div>
+    <div id="tidakDaftar"></div>
+    <div style="overflow:auto;max-height:55vh;margin-top:10px"><table>
+      <thead><tr><th>Emel MOE</th><th>Nama</th><th>MyKad</th><th>Kelas</th><th>Ting.</th><th>Aliran</th><th>Jantina</th><th>Kediaman</th><th>Pesanan</th><th></th></tr></thead>
+      <tbody id="tbPelajar"></tbody></table></div>
+  </section>
+
+  <section id="t-segerak" class="kad hidden">
+    <div class="g2">
+      <div>
+        <h4 style="margin-top:0">Status segerak dengan Google Sheet</h4>
+        <table id="tbSync"></table>
+        <p><button class="b b-o" onclick="segerakKini()">Segerak sekarang</button>
+          <button class="b b-k" onclick="eksportSemula()">Minta Sheet hantar semula semua data</button>
+          <a id="lnkSheet2" target="_blank"><button class="b b-k">Buka Google Sheet</button></a></p>
+        <div id="gagal"></div>
+      </div>
+      <div>
+        <h4 style="margin-top:0">Uji QR DuitNow</h4>
+        <p class="muted">Tampal teks QR DuitNow koperasi (bermula <code>000201…</code>) untuk semak sebelum dimasukkan ke tab Tetapan dalam Sheet.</p>
+        <textarea id="qrPayload" rows="4" style="width:100%"></textarea>
+        <button class="b b-k" onclick="ujiQr()">Uji (RM 1.00)</button>
+        <div id="qrUji" class="row" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-admin" class="kad hidden">
+    <div class="g2">
+      <div>
+        <h4 style="margin-top:0">Akaun admin (serah tugas)</h4>
+        <table id="tbAdmin"></table>
+        <label>Tambah admin baru / tukar kata laluan</label>
+        <div class="row"><input id="aUser" placeholder="nama pengguna"><input id="aNama" placeholder="nama penuh"><input id="aPass" type="password" placeholder="kata laluan (min 8)">
+          <button class="b b-o" onclick="tambahAdmin()">Simpan</button></div>
+        <p class="muted">Bila admin bertukar: tambah admin baru, kemudian nyahaktifkan admin lama. Jika semua kata laluan hilang, jalankan <code>npm run reset-admin -- nama katalaluan</code> pada PC ini.</p>
+      </div>
+      <div>
+        <h4 style="margin-top:0">Backup & eksport</h4>
+        <p class="muted">Backup automatik dibuat setiap hari dalam folder <code>data/backup</code> (30 hari terakhir). Salin folder <code>data</code> ke pemacu luaran secara berkala.</p>
+        <button class="b b-o" onclick="backup()">Buat backup sekarang</button>
+        <p>Eksport Excel (CSV):</p>
+        <div class="row">
+          <a href="/eksport/pesanan.csv"><button class="b b-k">Pesanan</button></a>
+          <a href="/eksport/item_pesanan.csv"><button class="b b-k">Item pesanan (senarai bungkus)</button></a>
+          <a href="/eksport/stok.csv"><button class="b b-k">Stok</button></a>
+          <a href="/eksport/pelajar.csv"><button class="b b-k">Pelajar</button></a>
+          <a href="/eksport/arahan.csv"><button class="b b-k">Log arahan</button></a>
+          <a href="/eksport/audit.csv"><button class="b b-k">Log audit</button></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="mPesanan"><div class="kad" id="mPesananIsi"></div></div>
+<div class="modal" id="mPelajar"><div class="kad" style="max-width:560px">
+  <div class="row" style="justify-content:space-between"><h3 style="margin:0">Sahkan / ubah pelajar</h3><button class="b b-k" onclick="tutup('mPelajar')">✕</button></div>
+  <label>Emel MOE</label><input id="plEmel" style="width:100%">
+  <label>Nama penuh</label><input id="plNama" style="width:100%">
+  <div class="g2">
+    <div><label>No. MyKad</label><input id="plKp" style="width:100%"></div>
+    <div><label>Kelas</label><input id="plKelas" style="width:100%"></div>
+    <div><label>Tingkatan</label><select id="plTing" style="width:100%"><option>T4</option><option>T5</option></select></div>
+    <div><label>Aliran</label><select id="plAliran" style="width:100%"><option>KEJURUTERAAN</option><option>SAINS_PERTANIAN</option><option>PERDAGANGAN</option><option>LAIN</option></select></div>
+    <div><label>Jantina</label><select id="plJantina" style="width:100%"><option>LELAKI</option><option>PEREMPUAN</option></select></div>
+    <div><label>Kediaman</label><select id="plKediaman" style="width:100%"><option>ASRAMA</option><option>HARIAN</option></select></div>
+  </div>
+  <p><button class="b b-o" onclick="simpanPelajar()">Simpan & sahkan</button></p>
+</div></div>
+
+<div id="toast"></div>
+<script>
+let D = {}, STOK = [], PESANAN = [], PELAJAR = [], TDAFTAR = [];
+const $ = id => document.getElementById(id);
+const RM = n => 'RM ' + Number(n || 0).toFixed(2);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LABEL = { MENUNGGU_BAYARAN:'Menunggu bayaran', BAYARAN_DIHANTAR:'Perlu semak', DISAHKAN:'Disahkan', DIBUNGKUS:'Dibungkus', DIAMBIL:'Diambil', DITOLAK:'Ditolak', BATAL:'Batal' };
+const tarikh = s => s ? new Date(s).toLocaleString('ms-MY', { dateStyle:'short', timeStyle:'short' }) : '';
+const varian = i => [i.jantina, i.saiz].filter(Boolean).join('/');
+
+async function api(url, opt = {}) {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opt, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  const j = await r.json().catch(() => ({ ok:false, ralat:'Ralat rangkaian' }));
+  if (!j.ok) { if (/Sesi tamat/.test(j.ralat)) return location.reload(); toast(j.ralat); }
+  return j;
+}
+function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 4000); }
+function tutup(id) { $(id).classList.remove('on'); }
+
+let SETUP = false;
+async function mula() {
+  const r = await api('/api/me');
+  if (r.admin) return masukApp(r.admin);
+  SETUP = r.perluSetup;
+  $('v-masuk').classList.remove('hidden');
+  if (SETUP) { $('masukTajuk').textContent = 'Cipta akaun admin pertama'; $('masukNota').textContent = 'Belum ada admin. Cipta akaun pertama (kata laluan min 8 aksara).'; $('fSetupNama').classList.remove('hidden'); }
+}
+async function masuk() {
+  const r = await fetch(SETUP ? '/api/setup' : '/api/login', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ username: $('mUser').value, password: $('mPass').value, name: $('mNama').value }) }).then(x => x.json());
+  if (!r.ok) return $('mErr').textContent = r.ralat;
+  $('v-masuk').classList.add('hidden'); masukApp(r.admin);
+}
+$('mPass').addEventListener('keydown', e => { if (e.key === 'Enter') masuk(); });
+async function keluar() { await api('/api/logout', { method:'POST' }); location.reload(); }
+function masukApp(a) {
+  $('siapa').textContent = a; $('btnKeluar').classList.remove('hidden'); $('v-app').classList.remove('hidden');
+  muatSemua(); setInterval(muatSemua, 15000);
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => keTab(t.dataset.t));
+function keTab(n, status) {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.t === n));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('hidden', s.id !== 't-' + n));
+  if (status !== undefined) { $('fStatus').value = status; muatPesanan(); }
+  if (n === 'pelajar') muatPelajar(); if (n === 'admin') muatAdmin();
+}
+
+async function muatSemua() {
+  const d = await api('/api/dashboard'); if (!d.ok) return; D = d;
+  const k = d.kiraan, s = d.sync;
+  $('sSemak').textContent = k.perluSemak; $('sBungkus').textContent = k.perluBungkus; $('sAmbil').textContent = k.sediaAmbil;
+  $('sTunggu').textContent = k.menungguBayaran; $('sPra').textContent = k.pratempah; $('sJualan').textContent = RM(k.jualanDisahkan);
+  $('bAlert').textContent = d.alert.length;
+  $('alertbar').classList.toggle('hidden', !d.alert.length);
+  $('alertbar').innerHTML = `⚠ <b>${d.alert.length} item perlu restock:</b> ` + d.alert.slice(0, 12).map(a => `${esc(a.nama)} (${a.stok})`).join(', ') + (d.alert.length > 12 ? '…' : '');
+  $('syncbar').classList.toggle('hidden', s.siap);
+  $('syncbar').innerHTML = `⚠ Folder segerak tidak dijumpai: <code>${esc(s.folder)}</code>. Pesanan baru tidak akan masuk ke PC. Semak Google Drive for Desktop.`;
+  $('syncKecil').innerHTML = s.siap ? `<span class="syncok">● Disegerak ${tarikh(s.syncTerakhir)}</span>${s.arahanMenunggu ? ` · ⏳ ${s.arahanMenunggu} arahan menunggu` : ''} &nbsp;` : '<span class="syncbad">● Tiada segerak</span> &nbsp;';
+  $('tbSync').innerHTML = `<tr><th>Folder</th><td><code>${esc(s.folder)}</code> ${s.siap ? '✓' : '✗'}</td></tr>
+    <tr><th>Semakan terakhir</th><td>${tarikh(s.syncTerakhir)}</td></tr><tr><th>Stok dari Sheet</th><td>${tarikh(s.stokDikemaskini)}</td></tr>
+    <tr><th>Arahan menunggu</th><td>${s.arahanMenunggu}</td></tr>`;
+  $('gagal').innerHTML = s.arahanGagal.length ? '<h4>Arahan gagal (terkini)</h4>' + s.arahanGagal.map(a => `<div class="ralat">${tarikh(a.masa)} · ${esc(a.jenis)}: ${esc(a.ralat)}</div>`).join('') : '';
+  ['lnkSheet1', 'lnkSheet2'].forEach(i => $(i).href = s.sheetUrl || '#');
+  $('tbAlert').innerHTML = d.alert.map(a => `<tr><td>${tarikh(a.masa)}</td><td>${esc(a.nama)}<div class="muted">${esc(a.sku)}</div></td><td><b>${a.stok}</b></td><td>${esc(a.jenis)}</td>
+    <td><button class="b b-h" onclick="restock('${esc(a.sku)}')">Tambah stok</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Tiada alert. Semua stok mencukupi 👍</td></tr>';
+  muatPesanan(); muatStok();
+}
+
+/* ---------- Pesanan ---------- */
+async function muatPesanan() {
+  const r = await api(`/api/orders?status=${encodeURIComponent($('fStatus').value)}&q=${encodeURIComponent($('fCari').value)}`);
+  if (!r.ok) return; PESANAN = r.pesanan;
+  $('tbPesanan').innerHTML = PESANAN.map(o => `<tr>
+    <td><b>${esc(o.id)}</b><div class="muted">${tarikh(o.masa)}</div></td>
+    <td>${esc(o.nama)} ${o.pelajar ? '<span title="Ada dalam pangkalan data PC">✓</span>' : '<span class="st st-MENUNGGU_BAYARAN" title="Tiada dalam pangkalan data pelajar PC">baru</span>'}
+      <div class="muted">${esc(o.kelas)}<br>${esc(o.emel)}<br>${esc(o.penjaga)} · ${esc(o.telefon)}</div></td>
+    <td style="font-size:12.5px">${o.item.slice(0, 5).map(i => `${i.qty}× ${esc(i.nama)}${varian(i) ? ' <b>' + esc(varian(i)) + '</b>' : ''}${i.pratempah ? ' <span class="st st-MENUNGGU_BAYARAN">pratempah ' + i.pratempah + '</span>' : ''}`).join('<br>')}
+      ${o.item.length > 5 ? `<br><a href="/slip/${esc(o.id)}" target="_blank">+ ${o.item.length - 5} item lagi</a>` : ''}</td>
+    <td><b>${RM(o.jumlah)}</b><div class="muted">${o.rujukan_bank ? 'Ruj: ' + esc(o.rujukan_bank) : 'Belum bayar'}${o.masa_bayar ? '<br>' + esc(o.masa_bayar.replace('T', ' ')) : ''}</div>
+      ${o.resit_fail ? `<button class="b b-k" onclick="lihat('${esc(o.id)}')">Lihat bukti</button>` : ''}</td>
+    <td><span class="st st-${o.status}">${LABEL[o.status]}</span>${o.statusMenunggu.length ? `<div class="pend">⏳ → ${o.statusMenunggu.map(x => LABEL[x]).join(', ')} (menunggu segerak)</div>` : ''}
+      ${o.catatan ? `<div class="muted">${esc(o.catatan)}</div>` : ''}<div class="muted">${esc(o.dikemaskini_oleh)}</div></td>
+    <td>${o.statusMenunggu.length ? '' : butang(o)}<a href="/slip/${esc(o.id)}" target="_blank"><button class="b b-k">🖨 Slip</button></a></td></tr>`).join('')
+    || '<tr><td colspan="6" class="muted">Tiada pesanan.</td></tr>';
+}
+function butang(o) {
+  const id = esc(o.id);
+  return ({
+    BAYARAN_DIHANTAR: `<button class="b b-h" onclick="lihat('${id}')">Semak & sahkan</button>`,
+    MENUNGGU_BAYARAN: `<button class="b b-h" onclick="status('${id}','DISAHKAN','Bayar di kaunter')">Bayar di kaunter</button><button class="b b-k" onclick="status('${id}','BATAL')">Batal</button>`,
+    DISAHKAN: `<button class="b b-y" onclick="status('${id}','DIBUNGKUS')">Sudah dibungkus</button>`,
+    DIBUNGKUS: `<button class="b b-k" onclick="status('${id}','DIAMBIL')">Sudah diambil</button>`,
+    DITOLAK: `<button class="b b-k" onclick="status('${id}','BAYARAN_DIHANTAR')">Buka semula</button>`,
+  })[o.status] || '';
+}
+async function status(id, s, note) {
+  if (s === 'BATAL' && !confirm('Batalkan pesanan ' + id + '? Stok dipulangkan.')) return;
+  const r = await api(`/api/orders/${id}/status`, { method:'POST', body:{ status:s, note: note || null } });
+  if (r.ok) { toast(`${id} → ${LABEL[s]}. Dihantar ke Google Sheet (±1 minit).`); tutup('mPesanan'); muatSemua(); }
+}
+async function tolak(id) {
+  const n = prompt('Sebab ditolak (dipaparkan kepada pelajar):', 'Bukti bayaran tidak sah / jumlah tidak sepadan');
+  if (n === null) return;
+  const r = await api(`/api/orders/${id}/status`, { method:'POST', body:{ status:'DITOLAK', note:n } });
+  if (r.ok) { toast('Ditolak. Stok akan dipulangkan dalam Sheet.'); tutup('mPesanan'); muatSemua(); }
+}
+function lihat(id) {
+  const o = PESANAN.find(x => x.id === id);
+  const pdf = /\.pdf$/i.test(o.resit_fail || ''), url = `/api/orders/${encodeURIComponent(id)}/proof?t=${Date.now()}`;
+  $('mPesananIsi').innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(o.id)} — ${esc(o.nama)} (${esc(o.kelas)})</h3><button class="b b-k" onclick="tutup('mPesanan')">✕</button></div>
+    <div class="g2" style="margin-top:10px">
+      <div>${pdf ? `<iframe src="${url}" style="width:100%;height:65vh;border:1px solid #e5e7eb;border-radius:10px"></iframe>` : `<a href="${url}" target="_blank"><img class="proof" src="${url}" alt="Slip belum dimuat turun"></a>`}</div>
+      <div>
+        <table><tr><th>Jumlah perlu dibayar</th><td><b style="font-size:20px">${RM(o.jumlah)}</b></td></tr>
+          <tr><th>No. rujukan bank</th><td><b>${esc(o.rujukan_bank)}</b></td></tr><tr><th>Masa pindahan</th><td>${esc((o.masa_bayar || '').replace('T', ' '))}</td></tr>
+          <tr><th>Rujukan dijangka</th><td>${esc(o.id)}</td></tr><tr><th>Emel MOE</th><td>${esc(o.emel)}</td></tr>
+          <tr><th>Rekod PC</th><td>${o.pelajar ? `${esc(o.pelajar.nama)} · ${esc(o.pelajar.kelas)} · KP ${esc(o.pelajar.no_kp || '-')}` : '<span class="ralat">Tiada dalam pangkalan data pelajar</span>'}</td></tr>
+          <tr><th>Penjaga</th><td>${esc(o.penjaga)} · ${esc(o.telefon)}</td></tr></table>
+        <p class="muted">Semak dalam penyata Bank Rakyat koperasi: jumlah, tarikh dan no. rujukan mesti sepadan sebelum sahkan.</p>
+        <div style="font-size:13px">${o.item.map(i => `${i.qty}× ${esc(i.nama)} ${esc(varian(i))}`).join('<br>')}</div>
+        <p>${o.status === 'BAYARAN_DIHANTAR' && !o.statusMenunggu.length ? `<button class="b b-h" onclick="status('${esc(id)}','DISAHKAN')">✓ Sahkan bayaran</button><button class="b b-m" onclick="tolak('${esc(id)}')">✕ Tolak</button>` : `<span class="st st-${o.status}">${LABEL[o.status]}</span>`}</p>
+      </div></div>`;
+  $('mPesanan').classList.add('on');
+}
+
+/* ---------- Stok ---------- */
+async function muatStok() { const r = await api('/api/stock'); if (!r.ok) return; STOK = r.stok; $('ambang').textContent = r.ambang; lukisStok(); }
+function lukisStok() {
+  const q = $('sCari').value.toLowerCase(), hanya = $('sHabis').checked;
+  let sebelum = '';
+  $('tbStok').innerHTML = STOK.filter(s => (!q || (s.nama + ' ' + s.sku).toLowerCase().includes(q)) && (!hanya || s.habis || s.pratempah)).map(s => {
+    const baru = s.produk_id !== sebelum; sebelum = s.produk_id;
+    return `<tr class="${s.habis ? 'habis' : ''}">
+      <td>${baru || hanya ? `<b>${esc(s.nama)}</b><div class="muted">${esc(s.tingkatan)} · ${esc(s.kategori)}${s.aktif ? '' : ' · <b>TIDAK AKTIF</b>'}${s.jejak_stok ? '' : ' · tiada had stok'}</div>` : ''}</td>
+      <td>${esc(s.sku)}</td><td>${RM(s.harga)}</td>
+      <td><b>${s.jejak_stok ? s.stok : '∞'}</b>${s.habis ? ' <span class="st st-DITOLAK">HABIS DIJUAL</span>' : ''}${s.menunggu ? `<div class="pend">⏳ ${s.menunggu > 0 ? '+' : ''}${s.menunggu} menunggu segerak</div>` : ''}</td>
+      <td>${s.jejak_stok ? s.boleh : '—'}</td>
+      <td>${s.pratempah ? `<b>${s.pratempah}</b> unit <button class="b b-k" onclick="tunai('${esc(s.sku)}')">Tunai</button>` : (s.benar_pratempah ? '0' : '<span class="muted">tidak dibenarkan</span>')}</td>
+      <td>${s.jejak_stok ? `<input type="number" id="q-${esc(s.sku)}" placeholder="±" style="width:70px"> <button class="b b-h" onclick="tambahStok('${esc(s.sku)}')">Hantar</button>` : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="muted">Tiada data stok. Pastikan folder segerak betul.</td></tr>';
+}
+async function tambahStok(sku, qty) {
+  qty = qty ?? Number($('q-' + sku).value);
+  if (!qty) return toast('Masukkan kuantiti (negatif untuk tolak)');
+  const r = await api(`/api/stock/${encodeURIComponent(sku)}/add`, { method:'POST', body:{ qty } });
+  if (r.ok) { toast(`${sku}: ${qty > 0 ? '+' : ''}${qty} dihantar ke Google Sheet (±1 minit)`); muatStok(); }
+}
+function restock(sku) { const q = Number(prompt('Tambah berapa unit untuk ' + sku + '?')); if (q) tambahStok(sku, q); }
+async function tunai(sku) {
+  const q = prompt('Berapa unit pratempah sudah diserahkan kepada pelajar? (kosong = semua)');
+  if (q === null) return;
+  const r = await api(`/api/stock/${encodeURIComponent(sku)}/preorder`, { method:'POST', body:{ qty:Number(q) || 0 } });
+  if (r.ok) toast('Dihantar ke Google Sheet');
+}
+
+/* ---------- Pelajar ---------- */
+async function muatPelajar() {
+  const r = await api('/api/students?q=' + encodeURIComponent($('pCari').value)); if (!r.ok) return;
+  PELAJAR = r.pelajar; TDAFTAR = r.tidakBerdaftar;
+  $('tidakDaftar').innerHTML = TDAFTAR.length ? `<div class="alertbar" style="background:#fef3c7;color:#92400e;border-color:#fde68a;margin-top:12px">
+    <b>${TDAFTAR.length} pembeli belum ada dalam pangkalan data PC:</b> ${TDAFTAR.map((t, i) => `<button class="b b-k" onclick="borangPelajar(TDAFTAR[${i}])">${esc(t.nama)} (${esc(t.kelas)})</button>`).join(' ')}</div>` : '';
+  $('tbPelajar').innerHTML = PELAJAR.map((s, i) => `<tr><td>${esc(s.emel)}</td><td>${esc(s.nama)}</td><td>${esc(s.no_kp)}</td><td>${esc(s.kelas)}</td><td>${esc(s.tingkatan)}</td>
+    <td>${esc(s.aliran)}</td><td>${esc(s.jantina)}</td><td>${esc(s.kediaman)}</td><td>${s.bil_pesanan}</td>
+    <td><button class="b b-k" onclick="borangPelajar(PELAJAR[${i}])">Ubah</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted">Tiada pelajar. Import CSV dari senarai kelas.</td></tr>';
+}
+function borangPelajar(p) {
+  $('plEmel').value = p.emel || ''; $('plNama').value = p.nama || ''; $('plKp').value = p.no_kp || ''; $('plKelas').value = p.kelas || '';
+  $('plTing').value = p.tingkatan || 'T4'; $('plAliran').value = p.aliran || 'KEJURUTERAAN'; $('plJantina').value = p.jantina || 'LELAKI'; $('plKediaman').value = p.kediaman || 'ASRAMA';
+  $('mPelajar').classList.add('on');
+}
+async function simpanPelajar() {
+  const r = await api('/api/students/' + encodeURIComponent($('plEmel').value.trim()), { method:'PUT', body:{ nama:$('plNama').value, no_kp:$('plKp').value,
+    kelas:$('plKelas').value, tingkatan:$('plTing').value, aliran:$('plAliran').value, jantina:$('plJantina').value, kediaman:$('plKediaman').value } });
+  if (r.ok) { toast('Pelajar disahkan. Nama & kelas dihantar ke portal.'); tutup('mPelajar'); muatPelajar(); }
+}
+async function importCsv() {
+  const f = $('csvFail').files[0]; if (!f) return toast('Pilih fail CSV');
+  const r = await api('/api/students/import', { method:'POST', body:{ csv: await f.text() } });
+  if (r.ok) { $('csvHasil').innerHTML = `${r.diimport} pelajar diimport${r.dihantar ? ' dan dihantar ke portal' : ''}.` + (r.ralat.length ? '<br>' + r.ralat.map(esc).join('<br>') : ''); muatPelajar(); }
+}
+
+/* ---------- Segerak, QR, admin ---------- */
+async function segerakKini() { const r = await api('/api/sync/now', { method:'POST' }); if (r.ok) { toast('Segerak: ' + JSON.stringify(r.hasil)); muatSemua(); } }
+async function eksportSemula() { const r = await api('/api/sync/resend', { method:'POST' }); if (r.ok) toast('Permintaan dihantar. Data akan dikemas kini dalam 1–2 minit.'); }
+async function ujiQr() {
+  const r = await api('/api/test-qr', { method:'POST', body:{ payload:$('qrPayload').value, amount:1 } });
+  if (!r.ok) return;
+  $('qrUji').innerHTML = `<div style="text-align:center"><img src="${r.qrStatik}"><div class="muted">Statik (asal)</div></div>
+    <div style="text-align:center"><img src="${r.qrDinamik}"><div class="muted">Dinamik ujikaji: RM 1.00, ruj. KOPUJIAN0001</div></div>
+    <div class="muted" style="width:100%">Penerima: <b>${esc(r.semakan.merchantName)}</b> ${r.semakan.isDuitNow ? '(DuitNow dikesan)' : '(⚠ tanda DuitNow tidak dikesan)'}</div>`;
+}
+async function muatAdmin() {
+  const r = await api('/api/admins'); if (!r.ok) return;
+  $('tbAdmin').innerHTML = '<tr><th>Pengguna</th><th>Nama</th><th>Status</th><th></th></tr>' + r.admin.map(a => `<tr><td>${esc(a.username)}</td><td>${esc(a.name)}</td>
+    <td>${a.active ? 'Aktif' : 'Tidak aktif'}</td><td>${a.active && a.username !== $('siapa').textContent ? `<button class="b b-m" onclick="nyahaktif('${esc(a.username)}')">Nyahaktif</button>` : ''}</td></tr>`).join('');
+}
+async function tambahAdmin() {
+  const r = await api('/api/admins', { method:'POST', body:{ username:$('aUser').value, name:$('aNama').value, password:$('aPass').value } });
+  if (r.ok) { toast('Admin disimpan'); $('aPass').value = ''; muatAdmin(); }
+}
+async function nyahaktif(u) { if (confirm('Nyahaktifkan ' + u + '?')) { await api(`/api/admins/${encodeURIComponent(u)}/disable`, { method:'POST' }); muatAdmin(); } }
+async function backup() { const r = await api('/api/backup', { method:'POST' }); if (r.ok) toast('Backup disimpan: ' + r.fail); }
+mula();
+</script>
+</body>
+</html>

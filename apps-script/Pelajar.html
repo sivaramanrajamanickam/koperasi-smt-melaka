@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koperasi SMT Melaka — Portal Pelajar</title>
+<?!= HtmlService.createHtmlOutputFromFile('QRLib').getContent(); ?>
+<style>
+  :root { --o:#ee5a24; --o2:#fff1ea; --g:#1e2235; --k:#6b7280; --h:#16a34a; --m:#dc2626; --y:#b45309; --r:14px; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#f6f7fb; color:#111827; padding-bottom:90px; }
+  .top { background:var(--o); color:#fff; }
+  .strip { background:#c2410c; font-size:12px; padding:5px 16px; text-align:center; }
+  .bar { max-width:1150px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .bar h1 { font-size:18px; margin:0; flex:1; min-width:180px; }
+  .bar small { display:block; font-weight:400; opacity:.85; font-size:12px; }
+  .wrap { max-width:1150px; margin:0 auto; padding:16px; }
+  .kad { background:#fff; border-radius:var(--r); padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:14px; }
+  .btn { border:0; border-radius:10px; padding:9px 14px; font-weight:600; cursor:pointer; font-size:14px; }
+  .btn-o { background:var(--o); color:#fff; } .btn-w { background:#fff; color:var(--g); border:1px solid #e5e7eb; }
+  .btn-h { background:var(--h); color:#fff; } .btn-m { background:#fee2e2; color:var(--m); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  input, select { padding:9px 10px; border:1px solid #d1d5db; border-radius:10px; font-size:14px; width:100%; background:#fff; }
+  label { font-size:12px; font-weight:700; color:var(--k); text-transform:uppercase; display:block; margin:8px 0 4px; }
+  .g2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .tab { border:0; background:#fff; padding:8px 14px; border-radius:999px; cursor:pointer; font-weight:600; color:var(--g); box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .tab.on { background:var(--o); color:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+  .prod { background:#fff; border-radius:var(--r); padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); display:flex; flex-direction:column; gap:6px; }
+  .prod h4 { margin:0; font-size:15px; } .prod p { margin:0; font-size:12px; color:var(--k); flex:1; }
+  .harga { color:var(--o); font-weight:800; font-size:17px; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; margin-right:4px; }
+  .t-wajib { background:#fee2e2; color:var(--m); } .t-ada { background:#dcfce7; color:var(--h); }
+  .t-habis { background:#111827; color:#fff; } .t-pra { background:#fef3c7; color:var(--y); }
+  .row { display:flex; gap:6px; align-items:center; }
+  .troli { position:fixed; left:0; right:0; bottom:0; background:#fff; box-shadow:0 -2px 10px rgba(0,0,0,.08); }
+  .troli .bar { color:var(--g); }
+  .modal { position:fixed; inset:0; background:rgba(17,24,39,.55); display:none; align-items:flex-start; justify-content:center; padding:20px 10px; overflow:auto; z-index:10; }
+  .modal.on { display:flex; } .modal .kad { width:100%; max-width:640px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td, th { padding:6px; border-bottom:1px solid #f1f5f9; text-align:left; }
+  .st { font-weight:700; font-size:12px; padding:3px 8px; border-radius:6px; background:#e5e7eb; }
+  .st-MENUNGGU_BAYARAN { background:#fef3c7; color:var(--y);} .st-BAYARAN_DIHANTAR { background:#dbeafe; color:#1d4ed8; }
+  .st-DISAHKAN, .st-DIBUNGKUS { background:#dcfce7; color:var(--h);} .st-DITOLAK, .st-BATAL { background:#fee2e2; color:var(--m);}
+  .bank { background:linear-gradient(135deg,#1e3a8a,#1e40af); color:#fff; border-radius:var(--r); padding:16px; }
+  .bank b.big { font-size:26px; letter-spacing:2px; display:block; }
+  .muted { color:var(--k); font-size:13px; } .ralat { color:var(--m); font-weight:600; }
+  .hidden { display:none !important; }
+  #toast { position:fixed; top:14px; left:50%; transform:translateX(-50%); background:var(--g); color:#fff; padding:10px 16px; border-radius:10px; display:none; z-index:20; max-width:90%; }
+  .center { max-width:440px; margin:60px auto; text-align:center; }
+  @media print { body * { visibility:hidden; } #resitIsi, #resitIsi * { visibility:visible; } #resitIsi { position:absolute; left:0; top:0; width:100%; box-shadow:none; } .noprint { display:none !important; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="strip" id="strip">Jualan Rasmi Koperasi — log masuk dengan akaun DELIMa (MOE) anda</div>
+  <div class="bar">
+    <h1 id="tajuk">Koperasi SMT Melaka<small id="subtajuk"></small></h1>
+    <div id="userbox" class="hidden row">
+      <span id="uname" style="font-size:13px"></span>
+      <button class="btn btn-w" onclick="tunjuk('pesanan')">Pesanan Saya</button>
+    </div>
+  </div>
+</div>
+
+<!-- MEMUATKAN / RALAT -->
+<div id="v-login" class="wrap">
+  <div class="kad center"><h3 style="margin-top:0" id="muatTajuk">Memuatkan…</h3><p id="loginErr" class="ralat"></p>
+  <p class="muted" id="muatNota">Portal ini menggunakan akaun DELIMa (@moe-dl.edu.my) yang sedang log masuk dalam pelayar anda.</p></div>
+</div>
+
+<!-- PROFIL -->
+<div id="v-profil" class="wrap hidden">
+  <div class="kad" style="max-width:640px;margin:0 auto">
+    <h3 style="margin-top:0">Lengkapkan profil pelajar</h3>
+    <p class="muted">Maklumat ini dipautkan kepada akaun MOE anda dan dicetak pada resit. Selepas disahkan oleh koperasi, ia tidak boleh diubah sendiri. (No. MyKad hanya direkod oleh koperasi di PC sekolah, bukan di sini.)</p>
+    <label>Nama penuh (seperti dalam MyKad)</label><input id="pfNama">
+    <div class="g2">
+      <div><label>Emel MOE</label><input id="pfEmel" disabled></div>
+      <div><label>Kelas</label><input id="pfKelas" placeholder="4 Kejuruteraan 1"></div>
+    </div>
+    <div class="g2">
+      <div><label>Tingkatan</label><select id="pfForm"><option value="T4">Tingkatan 4</option><option value="T5">Tingkatan 5</option></select></div>
+      <div><label>Aliran</label><select id="pfStream"><option value="KEJURUTERAAN">Kejuruteraan</option><option value="SAINS_PERTANIAN">Sains Pertanian</option><option value="PERDAGANGAN">Perdagangan</option><option value="LAIN">Lain-lain</option></select></div>
+      <div><label>Jantina</label><select id="pfGender"><option value="LELAKI">Lelaki</option><option value="PEREMPUAN">Perempuan</option></select></div>
+      <div><label>Kediaman</label><select id="pfHostel"><option value="ASRAMA">Pelajar Asrama</option><option value="HARIAN">Pelajar Harian</option></select></div>
+    </div>
+    <p id="pfErr" class="ralat"></p>
+    <button class="btn btn-o" onclick="simpanProfil()">Simpan & teruskan</button>
+  </div>
+</div>
+
+<!-- KEDAI -->
+<div id="v-kedai" class="wrap hidden">
+  <div class="kad row" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
+    <div><b id="pNama"></b><div class="muted" id="pInfo"></div></div>
+    <div class="row" style="flex-wrap:wrap">
+      <button class="btn btn-o" onclick="autoPilih()">✓ Auto-pilih semua item wajib</button>
+      <button class="btn btn-w" onclick="kosongTroli()">Kosongkan troli</button>
+    </div>
+  </div>
+  <div class="tabs" id="formTabs"></div>
+  <div class="tabs" id="catTabs"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- PESANAN SAYA -->
+<div id="v-pesanan" class="wrap hidden">
+  <div class="row" style="margin-bottom:10px"><button class="btn btn-w" onclick="tunjuk('kedai')">← Kembali ke katalog</button></div>
+  <div class="kad"><h3 style="margin-top:0">Pesanan saya</h3><div id="senaraiPesanan"></div></div>
+</div>
+
+<!-- SATU PESANAN / BAYARAN -->
+<div id="v-bayar" class="wrap hidden">
+  <div class="row" style="margin-bottom:10px"><button class="btn btn-w" onclick="tunjuk('pesanan')">← Semua pesanan</button></div>
+  <div id="bayarIsi"></div>
+</div>
+
+<!-- TROLI -->
+<div class="troli hidden" id="troliBar">
+  <div class="bar">
+    <div style="flex:1"><div class="muted" id="tBil">Troli kosong</div><b style="font-size:20px;color:var(--o)" id="tJumlah">RM 0.00</b></div>
+    <button class="btn btn-w" onclick="bukaTroli()">Semak troli</button>
+    <button class="btn btn-o" onclick="bukaTroli()">Teruskan pesanan →</button>
+  </div>
+</div>
+
+<div class="modal" id="mTroli"><div class="kad">
+  <div class="row" style="justify-content:space-between"><h3 style="margin:0">Semak pesanan</h3><button class="btn btn-w" onclick="tutup('mTroli')">✕</button></div>
+  <table id="tTroli"></table>
+  <label>Nama ibu bapa / penjaga</label><input id="gNama">
+  <label>No. telefon penjaga (WhatsApp)</label><input id="gTel" inputmode="tel" placeholder="012-3456789">
+  <p class="muted">Selepas menekan butang di bawah, stok akan ditempah untuk anda selama <b id="tempoh"></b> jam. Sila buat bayaran dan muat naik bukti dalam tempoh itu.</p>
+  <p id="cErr" class="ralat"></p>
+  <button class="btn btn-o" style="width:100%;padding:12px" id="btnPesan" onclick="hantarPesanan()">Sahkan pesanan & teruskan ke bayaran</button>
+</div></div>
+
+<div class="modal" id="mResit"><div class="kad" id="resitIsi" style="max-width:720px"></div></div>
+<div id="toast"></div>
+
+<script>
+let CFG, ME, EMEL, PRODUK = [], TROLI = {}, FORM = 'T4', KAT = 'Semua';
+try { TROLI = JSON.parse(localStorage.getItem('kop_troli') || '{}'); } catch (e) {}
+const RM = n => 'RM ' + Number(n || 0).toFixed(2);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const LABEL = { MENUNGGU_BAYARAN:'Menunggu bayaran', BAYARAN_DIHANTAR:'Bukti dihantar — menunggu semakan', DISAHKAN:'Bayaran disahkan',
+  DIBUNGKUS:'Sedia untuk diambil', DIAMBIL:'Sudah diambil', DITOLAK:'Ditolak', BATAL:'Dibatalkan' };
+const STREAM = { KEJURUTERAAN:'Kejuruteraan', SAINS_PERTANIAN:'Sains Pertanian', PERDAGANGAN:'Perdagangan', LAIN:'Lain-lain' };
+
+/** Panggil fungsi Apps Script dan pulangkan Promise */
+function gs(fn, ...args) {
+  return new Promise(ok => google.script.run
+    .withSuccessHandler(r => ok(r || { ok:false, ralat:'Tiada respons' }))
+    .withFailureHandler(e => ok({ ok:false, ralat: e && e.message || 'Ralat rangkaian' }))[fn](...args));
+}
+function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3500); }
+function tutup(id) { $(id).classList.remove('on'); }
+function simpanTroli() { try { localStorage.setItem('kop_troli', JSON.stringify(TROLI)); } catch (e) {} }
+function tunjuk(v) {
+  ['login','profil','kedai','pesanan','bayar'].forEach(x => $('v-' + x).classList.toggle('hidden', x !== v));
+  $('troliBar').classList.toggle('hidden', v !== 'kedai');
+  $('userbox').classList.toggle('hidden', !ME);
+  if (v === 'pesanan') muatPesanan();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Mula ---------- */
+async function mula() {
+  const r = await gs('muatAwal');
+  if (!r.ok) { $('muatTajuk').textContent = 'Tidak dapat log masuk'; $('loginErr').textContent = r.ralat; return; }
+  CFG = r.tetapan; EMEL = r.emel; ME = r.pelajar; PRODUK = r.katalog;
+  $('subtajuk').textContent = CFG.nama + ' • Sesi ' + CFG.sesi;
+  $('strip').textContent = `${CFG.bank.nama}: ${CFG.bank.akaun} • Log masuk sebagai ${EMEL}`;
+  $('tempoh').textContent = CFG.tempohJam; $('uname').textContent = EMEL;
+  selepasMasuk();
+}
+function selepasMasuk() {
+  if (!ME) {
+    $('pfEmel').value = EMEL;
+    $('userbox').classList.remove('hidden');
+    return tunjuk('profil');
+  }
+  FORM = ME.tingkatan || 'T4';
+  $('pNama').textContent = ME.nama + (ME.disahkan ? ' ✓' : '');
+  $('pInfo').textContent = [ME.kelas, ME.tingkatan === 'T5' ? 'Tingkatan 5' : 'Tingkatan 4', STREAM[ME.aliran], ME.jantina, ME.kediaman === 'ASRAMA' ? 'Asrama' : 'Harian']
+    .filter(Boolean).join(' • ') + (ME.disahkan ? '' : ' • (profil belum disahkan koperasi)');
+  for (const sku of Object.keys(TROLI)) if (!cariVarian(sku)) delete TROLI[sku];
+  lukis(); tunjuk('kedai');
+}
+function ubahProfil() {
+  if (ME && ME.disahkan) return toast('Profil sudah disahkan koperasi.');
+  $('pfEmel').value = EMEL;
+  if (ME) { $('pfNama').value = ME.nama; $('pfKelas').value = ME.kelas; $('pfForm').value = ME.tingkatan; $('pfStream').value = ME.aliran; $('pfGender').value = ME.jantina; $('pfHostel').value = ME.kediaman; }
+  tunjuk('profil');
+}
+async function simpanProfil() {
+  const r = await gs('simpanProfil', { nama: $('pfNama').value, kelas: $('pfKelas').value, tingkatan: $('pfForm').value,
+    aliran: $('pfStream').value, jantina: $('pfGender').value, kediaman: $('pfHostel').value });
+  if (!r.ok) return $('pfErr').textContent = r.ralat;
+  ME = r.pelajar; selepasMasuk();
+}
+
+/* ---------- Katalog ---------- */
+async function muatKatalog() { const r = await gs('muatKatalog'); if (r.ok) { PRODUK = r.katalog; lukis(); } }
+function cariVarian(sku) {
+  for (const p of PRODUK) for (const v of p.varian) if (v.sku === sku) return { p, v };
+  return null;
+}
+function layak(p) {
+  return (p.aliran.includes('ALL') || p.aliran.includes(ME.aliran)) &&
+         (p.untukJantina === 'ALL' || p.untukJantina === ME.jantina) && (p.kediaman === 'ALL' || p.kediaman === ME.kediaman);
+}
+function lukis() {
+  const forms = [...new Set(PRODUK.map(p => p.tingkatan))].filter(Boolean);
+  $('formTabs').innerHTML = forms.map(f => `<button class="tab ${f === FORM ? 'on' : ''}" onclick="FORM='${f}';KAT='Semua';lukis()">Katalog ${f === 'T5' ? 'Tingkatan 5' : 'Tingkatan 4'}</button>`).join('')
+    + `<button class="tab" onclick="ubahProfil()">✎ Profil</button>`;
+  const cats = ['Semua', ...new Set(PRODUK.filter(p => p.tingkatan === FORM).map(p => p.kategori))];
+  $('catTabs').innerHTML = cats.map((c, i) => `<button class="tab ${c === KAT ? 'on' : ''}" data-k="${i}">${esc(c)}</button>`).join('');
+  $('catTabs').querySelectorAll('button').forEach(b => b.onclick = () => { KAT = cats[b.dataset.k]; lukis(); });
+  const list = PRODUK.filter(p => p.tingkatan === FORM && (KAT === 'Semua' || p.kategori === KAT));
+  $('grid').innerHTML = list.map(kadProduk).join('') || '<p class="muted">Tiada item.</p>';
+  lukisTroli();
+}
+function kadProduk(p) {
+  const genders = [...new Set(p.varian.map(v => v.jantina))].filter(Boolean);
+  const sizes = [...new Set(p.varian.map(v => v.saiz))].filter(Boolean);
+  const defG = genders.includes(ME.jantina) ? ME.jantina : genders[0];
+  const v0 = p.varian.find(v => (!defG || v.jantina === defG) && (!v.saiz || v.saiz === 'M')) || p.varian[0];
+  const dalam = p.varian.reduce((a, v) => a + (TROLI[v.sku] || 0), 0);
+  const id = esc(p.id);
+  return `<div class="prod">
+    <div>${p.wajib ? '<span class="tag t-wajib">WAJIB</span>' : ''}${layak(p) ? '' : '<span class="tag" style="background:#e5e7eb">Bukan untuk profil anda</span>'}</div>
+    <h4>${esc(p.nama)}</h4><p>${esc(p.keterangan)}</p>
+    <div class="row" style="justify-content:space-between"><span class="muted">${esc(p.kategori)}</span><span class="harga" id="h-${id}">${RM(v0.harga)}</span></div>
+    <div class="row">
+      ${genders.length ? `<select id="g-${id}" onchange="kemasKad('${id}')">${genders.map(g => `<option ${g === defG ? 'selected' : ''}>${g}</option>`).join('')}</select>` : ''}
+      ${sizes.length ? `<select id="s-${id}" onchange="kemasKad('${id}')">${sizes.map(s => `<option ${s === 'M' ? 'selected' : ''}>${s}</option>`).join('')}</select>` : ''}
+    </div>
+    <div id="stk-${id}">${labelStok(v0)}</div>
+    <button class="btn btn-o" id="b-${id}" onclick="tambah('${id}')" ${v0.status === 'HABIS' ? 'disabled' : ''}>+ Tambah ke troli${dalam ? ' (' + dalam + ')' : ''}</button>
+  </div>`;
+}
+function labelStok(v) {
+  if (v.status === 'HABIS') return '<span class="tag t-habis">HABIS DIJUAL</span>';
+  if (v.status === 'PRATEMPAH') return '<span class="tag t-pra">Habis dijual — boleh pratempah</span>';
+  if (v.boleh === null) return '<span class="tag t-ada">Tersedia</span>';
+  return `<span class="tag t-ada">Stok: ${v.boleh}</span>`;
+}
+function varianDipilih(id) {
+  const p = PRODUK.find(x => x.id === id);
+  const g = $('g-' + id) ? $('g-' + id).value : '', s = $('s-' + id) ? $('s-' + id).value : '';
+  return { p, v: p.varian.find(v => v.jantina === g && v.saiz === s) };
+}
+function kemasKad(id) {
+  const { v } = varianDipilih(id); if (!v) return;
+  $('h-' + id).textContent = RM(v.harga); $('stk-' + id).innerHTML = labelStok(v); $('b-' + id).disabled = v.status === 'HABIS';
+}
+function tambah(id) {
+  const { p, v } = varianDipilih(id);
+  if (!v || v.status === 'HABIS') return;
+  const ada = TROLI[v.sku] || 0;
+  if (v.status === 'ADA' && v.boleh !== null && ada + 1 > v.boleh) return toast('Stok tidak mencukupi untuk ' + p.nama);
+  TROLI[v.sku] = ada + 1; simpanTroli(); toast(`"${p.nama}" ditambah ke troli`); lukis();
+}
+function autoPilih() {
+  let n = 0; const habis = [];
+  for (const p of PRODUK.filter(p => p.tingkatan === FORM && p.wajib && layak(p))) {
+    if (p.varian.some(v => TROLI[v.sku])) continue;
+    const g = p.varian.some(v => v.jantina) ? ME.jantina : '';
+    const v = p.varian.find(v => v.jantina === g && (!v.saiz || v.saiz === 'M'));
+    if (!v || v.status === 'HABIS') { habis.push(p.nama); continue; }
+    TROLI[v.sku] = 1; n++;
+  }
+  simpanTroli(); lukis();
+  toast(`${n} item wajib ditambah (saiz baju lalai M — semak dalam troli).` + (habis.length ? ` Habis: ${habis.join(', ')}` : ''));
+}
+function kosongTroli() { TROLI = {}; simpanTroli(); lukis(); }
+function lukisTroli() {
+  let bil = 0, jum = 0;
+  for (const [sku, q] of Object.entries(TROLI)) { const x = cariVarian(sku); if (!x) continue; bil += q; jum += q * x.v.harga; }
+  $('tBil').textContent = bil ? `Troli: ${bil} unit (${Object.keys(TROLI).length} jenis)` : 'Troli kosong';
+  $('tJumlah').textContent = RM(jum);
+}
+function bukaTroli() {
+  const baris = Object.entries(TROLI).map(([sku, q]) => ({ sku, q, ...cariVarian(sku) })).filter(x => x.p);
+  if (!baris.length) return toast('Troli kosong');
+  let jum = 0;
+  $('tTroli').innerHTML = '<tr><th>Item</th><th>Kuantiti</th><th style="text-align:right">Jumlah</th></tr>' + baris.map(x => {
+    jum += x.q * x.v.harga;
+    const varian = [x.v.jantina, x.v.saiz].filter(Boolean).join(', ');
+    return `<tr><td>${esc(x.p.nama)}${varian ? `<div class="muted">${esc(varian)}</div>` : ''}${x.v.status === 'PRATEMPAH' ? '<div class="muted" style="color:#b45309">Pratempah — barang diberi bila stok baru tiba</div>' : ''}</td>
+      <td><div class="row"><button class="btn btn-w" onclick="ubahQ('${x.sku}',-1)">−</button><b>${x.q}</b><button class="btn btn-w" onclick="ubahQ('${x.sku}',1)">+</button></div></td>
+      <td style="text-align:right">${RM(x.q * x.v.harga)}</td></tr>`;
+  }).join('') + `<tr><th colspan="2" style="text-align:right">JUMLAH</th><th style="text-align:right;color:var(--o);font-size:18px">${RM(jum)}</th></tr>`;
+  $('cErr').textContent = '';
+  $('mTroli').classList.add('on');
+}
+function ubahQ(sku, d) {
+  const x = cariVarian(sku), q = (TROLI[sku] || 0) + d;
+  if (d > 0 && x.v.status === 'ADA' && x.v.boleh !== null && q > x.v.boleh) return toast('Stok tidak mencukupi');
+  if (q <= 0) delete TROLI[sku]; else TROLI[sku] = q;
+  simpanTroli(); lukis();
+  if (Object.keys(TROLI).length) bukaTroli(); else tutup('mTroli');
+}
+async function hantarPesanan() {
+  $('btnPesan').disabled = true; $('btnPesan').textContent = 'Menghantar…';
+  const r = await gs('buatPesanan', { penjaga: $('gNama').value, telefon: $('gTel').value,
+    item: Object.entries(TROLI).map(([sku, qty]) => ({ sku, qty })) });
+  $('btnPesan').disabled = false; $('btnPesan').textContent = 'Sahkan pesanan & teruskan ke bayaran';
+  if (!r.ok) { $('cErr').textContent = r.ralat; muatKatalog(); return; }
+  TROLI = {}; simpanTroli(); tutup('mTroli'); muatKatalog();
+  paparPesanan(r.pesanan, r.bayaran);
+}
+
+/* ---------- Pesanan ---------- */
+async function muatPesanan() {
+  $('senaraiPesanan').innerHTML = '<p class="muted">Memuatkan…</p>';
+  const r = await gs('pesananSaya');
+  $('senaraiPesanan').innerHTML = (r.pesanan || []).map(o => `
+    <div class="row" style="justify-content:space-between;border-bottom:1px solid #f1f5f9;padding:10px 0;flex-wrap:wrap">
+      <div><b>${esc(o.id)}</b> <span class="st st-${o.status}">${LABEL[o.status] || o.status}</span>
+        <div class="muted">${new Date(o.masa).toLocaleString('ms-MY')} • ${o.item.length} jenis item</div></div>
+      <div class="row"><b>${RM(o.jumlah)}</b><button class="btn btn-w" onclick="bukaPesanan('${esc(o.id)}')">Buka</button></div>
+    </div>`).join('') || '<p class="muted">Tiada pesanan lagi.</p>';
+}
+async function bukaPesanan(id) {
+  const r = await gs('bukaPesanan', id);
+  if (!r.ok) return toast(r.ralat);
+  paparPesanan(r.pesanan, r.bayaran);
+}
+let SEMASA = null;
+function paparPesanan(o, b) {
+  SEMASA = o;
+  const boleh = ['MENUNGGU_BAYARAN', 'BAYARAN_DIHANTAR'].includes(o.status);
+  const item = o.item.map(i => `<tr><td>${esc(i.nama)}${i.jantina || i.saiz ? ` <span class="muted">(${esc([i.jantina, i.saiz].filter(Boolean).join(', '))})</span>` : ''}${i.pratempah ? ' <span class="tag t-pra">pratempah ' + i.pratempah + '</span>' : ''}</td><td>${i.qty}</td><td style="text-align:right">${RM(i.qty * i.harga)}</td></tr>`).join('');
+  $('bayarIsi').innerHTML = `
+    <div class="kad"><div class="row" style="justify-content:space-between;flex-wrap:wrap">
+      <h3 style="margin:0">Pesanan ${esc(o.id)}</h3><span class="st st-${o.status}">${LABEL[o.status] || o.status}</span></div>
+      ${o.catatan ? `<p class="ralat">Catatan koperasi: ${esc(o.catatan)}</p>` : ''}
+      <table>${item}<tr><th colspan="2" style="text-align:right">JUMLAH</th><th style="text-align:right;color:var(--o);font-size:18px">${RM(o.jumlah)}</th></tr></table>
+      <div class="row" style="margin-top:10px;flex-wrap:wrap">
+        <button class="btn btn-w" onclick="resit()">🧾 ${['DISAHKAN','DIBUNGKUS','DIAMBIL'].includes(o.status) ? 'Resit rasmi' : 'Resit sementara'}</button>
+        ${o.status === 'MENUNGGU_BAYARAN' ? `<button class="btn btn-m" onclick="batal('${esc(o.id)}')">Batalkan pesanan</button>` : ''}
+      </div></div>
+    ${boleh ? `
+    <div class="kad">
+      <h3 style="margin-top:0">1. Buat bayaran</h3>
+      <div class="g2">
+        ${b.qr ? `<div style="text-align:center"><div id="qrBox" style="display:inline-block;padding:10px;background:#fff;border:1px solid #e5e7eb;border-radius:12px"></div>
+          <div class="muted">${b.qrMod === 'DINAMIK_UJIKAJI' ? 'Imbas dengan aplikasi bank. Jumlah & no. pesanan mungkin terisi sendiri — <b>sila semak sebelum bayar</b>.' : 'Imbas QR DuitNow koperasi, kemudian taip jumlah & no. pesanan.'}</div></div>` : ''}
+        <div class="bank"><div style="opacity:.8;font-size:13px">${esc(b.bankNama)}</div><b class="big">${esc(b.bankAkaun)}</b>
+          <div>${esc(b.bankPemilik)}</div>
+          <div style="margin-top:12px;background:rgba(255,255,255,.12);border-radius:10px;padding:10px">
+            Jumlah: <b style="font-size:20px">${RM(b.jumlah)}</b><br>
+            Rujukan / Keterangan: <b style="font-size:18px;letter-spacing:1px">${esc(b.rujukan)}</b>
+          </div>
+          <div style="font-size:12px;margin-top:8px;opacity:.85">Taip no. pesanan di ruangan "Rujukan penerima / Recipient reference" semasa pindahan supaya koperasi mudah padankan bayaran.</div>
+        </div>
+      </div>
+      ${o.status === 'MENUNGGU_BAYARAN' ? `<p class="muted">Stok ditempah sehingga ${new Date(o.tamatTempoh).toLocaleString('ms-MY')}. Pesanan dibatalkan secara automatik jika tiada bukti bayaran.</p>` : ''}
+    </div>
+    <div class="kad">
+      <h3 style="margin-top:0">2. Muat naik bukti bayaran ${o.status === 'BAYARAN_DIHANTAR' ? '<span class="muted">(sudah dihantar — boleh dikemas kini)</span>' : ''}</h3>
+      <div class="g2">
+        <div><label>No. rujukan transaksi bank</label><input id="bRef" value="${esc(o.rujukanBank || '')}" placeholder="cth FPX2026120398212"></div>
+        <div><label>Tarikh & masa pindahan</label><input id="bMasa" type="datetime-local" value="${esc(o.masaBayar || '')}"></div>
+      </div>
+      <label>Slip / resit bank (gambar atau PDF, maks 5 MB)</label><input id="bFail" type="file" accept="image/*,application/pdf">
+      <p id="bErr" class="ralat"></p>
+      <button class="btn btn-h" style="width:100%;padding:12px" id="btnBukti" onclick="hantarBukti('${esc(o.id)}')">Hantar bukti bayaran</button>
+    </div>` : ''}`;
+  if (b && b.qr && window.qrcode) { const q = qrcode(0, 'M'); q.addData(b.qr); q.make(); $('qrBox').innerHTML = q.createSvgTag({ cellSize: 5, margin: 2 }); }
+  tunjuk('bayar');
+}
+function bacaFail(f) {
+  return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+}
+async function kecilkan(f) {
+  if (!f.type.startsWith('image/') || f.size < 1.5e6) return bacaFail(f);
+  const img = await createImageBitmap(f);
+  const sk = Math.min(1, 1800 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = img.width * sk; c.height = img.height * sk;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+async function hantarBukti(id) {
+  const f = $('bFail').files[0];
+  if (!f) return $('bErr').textContent = 'Sila pilih fail slip bank.';
+  if (f.size > 15e6) return $('bErr').textContent = 'Fail terlalu besar.';
+  $('btnBukti').disabled = true; $('btnBukti').textContent = 'Menghantar…';
+  const r = await gs('hantarBukti', id, { rujukan: $('bRef').value, masa: $('bMasa').value, data: await kecilkan(f) });
+  if (!r.ok) { $('btnBukti').disabled = false; $('btnBukti').textContent = 'Hantar bukti bayaran'; return $('bErr').textContent = r.ralat; }
+  toast('Bukti bayaran diterima. Koperasi akan semak dan sahkan.');
+  bukaPesanan(id);
+}
+async function batal(id) {
+  if (!confirm('Batalkan pesanan ini? Stok akan dipulangkan.')) return;
+  const r = await gs('batalPesanan', id);
+  if (!r.ok) return toast(r.ralat);
+  muatKatalog(); paparPesanan(r.pesanan, null);
+}
+function resit() {
+  const o = SEMASA, sah = ['DISAHKAN','DIBUNGKUS','DIAMBIL'].includes(o.status);
+  $('resitIsi').innerHTML = `
+    <div style="display:flex;justify-content:space-between;border-bottom:3px solid var(--o);padding-bottom:10px">
+      <div><h3 style="margin:0">${esc(CFG.nama)}</h3><div>Resit Pembelian Sesi ${esc(CFG.sesi)}</div></div>
+      <div style="text-align:right"><b>No. Resit: ${esc(o.id)}</b><br>${new Date(o.masa).toLocaleString('ms-MY')}</div></div>
+    <p><b>Pelajar:</b> ${esc(o.nama)}<br><b>Kelas:</b> ${esc(o.kelas)}<br><b>Akaun MOE:</b> ${esc(o.emel)}<br><b>Penjaga:</b> ${esc(o.penjaga)} (${esc(o.telefon)})</p>
+    <table><tr><th>Item</th><th>Kuantiti</th><th style="text-align:right">Jumlah</th></tr>
+      ${o.item.map(i => `<tr><td>${esc(i.nama)} ${esc([i.jantina, i.saiz].filter(Boolean).join(', '))}${i.pratempah ? ' [pratempah ' + i.pratempah + ']' : ''}</td><td>${i.qty}</td><td style="text-align:right">${RM(i.qty * i.harga)}</td></tr>`).join('')}
+      <tr><th colspan="2" style="text-align:right">JUMLAH</th><th style="text-align:right">${RM(o.jumlah)}</th></tr></table>
+    <p><b>Rujukan bank:</b> ${esc(o.rujukanBank || '-')} &nbsp; <b>Status:</b> ${esc(LABEL[o.status])}</p>
+    ${sah ? '<div style="border:2px solid var(--h);color:var(--h);padding:4px 10px;border-radius:6px;font-weight:700;display:inline-block">BAYARAN DISAHKAN</div>' : '<p><i>Resit sementara — bayaran belum disahkan oleh koperasi.</i></p>'}
+    <p class="muted">Tunjukkan resit ini di kaunter koperasi semasa mengambil barang.</p>
+    <div class="row noprint"><button class="btn btn-o" onclick="print()">Cetak / Simpan PDF</button><button class="btn btn-w" onclick="tutup('mResit')">Tutup</button></div>`;
+  $('mResit').classList.add('on');
+}
+setInterval(() => { if (ME && !$('v-kedai').classList.contains('hidden')) muatKatalog(); }, 60000); // stok langsung
+mula();
+</script>
+</body>
+</html>
