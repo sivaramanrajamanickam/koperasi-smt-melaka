@@ -75,6 +75,7 @@ function importStok() {
   });
   setMeta('ambang', s.ambang);
   setMeta('sheetUrl', s.sheetUrl || '');
+  if (s.sekolah) setMeta('sekolah', JSON.stringify(s.sekolah));
   setMeta('stokDikemaskini', s.dikemaskini || '');
   setMeta('mtime:stok.json', st.mtimeMs);
   return true;

@@ -1,5 +1,5 @@
 /**
- * SISTEM KOPERASI SMT MELAKA — v0.3 (hibrid)
+ * SISTEM KOPERASI SEKOLAH — v0.4 (hibrid). Tetapan khusus sekolah: Sekolah.gs + tab Tetapan.
  *
  *  DALAM TALIAN (fail ini, Apps Script milik akaun koperasi @moe-dl.edu.my):
  *    - Google Sheet = sumber stok yang sah (tab Stok)
@@ -46,13 +46,43 @@ const BOLEH_TUKAR = {
   DITOLAK: ['BAYARAN_DIHANTAR'],
   BATAL: ['MENUNGGU_BAYARAN'],
 };
-const STREAMS = ['KEJURUTERAAN', 'SAINS_PERTANIAN', 'PERDAGANGAN', 'LAIN'];
 
 class RalatPengguna extends Error {}
 
 /* =====================================================================
  * SETUP
  * ===================================================================== */
+/** Tetapan lalai (nilai sekolah diambil dari KONFIG_SEKOLAH dalam Sekolah.gs) */
+const TETAPAN_ASAS = [
+  ['NAMA_KOPERASI', 'Koperasi Sekolah', 'Nama penuh: portal, resit & slip'],
+  ['NAMA_PENDEK', 'Koperasi Sekolah', 'Tajuk portal pelajar & admin'],
+  ['SESI', String(new Date().getFullYear()), ''],
+  ['DOMAIN', 'moe-dl.edu.my', 'Hanya akaun domain ini boleh membeli'],
+  ['AMBANG_HABIS', 2, 'Stok <= nilai ini: pelajar nampak "Habis Dijual" + alert admin'],
+  ['TEMPOH_TEMPAHAN_JAM', 24, 'Pesanan tanpa bukti bayaran dibatalkan selepas N jam; stok dipulangkan'],
+  ['BANK_NAMA', '', ''],
+  ['BANK_AKAUN', '', ''],
+  ['BANK_PEMILIK', '', ''],
+  ['TINGKATAN', 'T1=Tingkatan 1, T2=Tingkatan 2, T3=Tingkatan 3, T4=Tingkatan 4, T5=Tingkatan 5', 'KOD=Label, dipisah koma. KOD = lajur Tingkatan dalam tab Stok'],
+  ['ALIRAN', 'UMUM=Umum', 'KOD=Label, dipisah koma. KOD = lajur Aliran dalam tab Stok'],
+  ['DUITNOW_PAYLOAD', '', 'Teks penuh QR DuitNow statik koperasi (bermula 0002...)'],
+  ['DUITNOW_MOD', 'STATIK', 'STATIK | DINAMIK_UJIKAJI (QR dengan jumlah terisi sendiri — uji dengan QR koperasi dahulu)'],
+  ['WAJIB_BERDAFTAR', 'TIDAK', 'YA = hanya pelajar yang disahkan dari PC koperasi boleh membeli'],
+];
+
+/** "T4=Tingkatan 4, T5=Tingkatan 5" -> [{kod:'T4', label:'Tingkatan 4'}, ...] */
+function senarai_(kunci) {
+  return String(tetapan_(kunci) || '').split(',').map(function (x) {
+    const i = x.indexOf('='), kod = (i < 0 ? x : x.slice(0, i)).trim().toUpperCase();
+    return { kod: kod, label: (i < 0 ? kod : x.slice(i + 1)).trim() };
+  }).filter(function (x) { return x.kod; });
+}
+function kodSenarai_(kunci) { return senarai_(kunci).map(function (x) { return x.kod; }); }
+function infoSekolah_() {
+  return { nama: tetapan_('NAMA_KOPERASI'), namaPendek: tetapan_('NAMA_PENDEK') || tetapan_('NAMA_KOPERASI'), sesi: tetapan_('SESI'),
+           bankNama: tetapan_('BANK_NAMA'), tingkatan: senarai_('TINGKATAN'), aliran: senarai_('ALIRAN') };
+}
+
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   Object.keys(HDR).forEach(function (n) {
@@ -69,24 +99,20 @@ function setup() {
   }
   const tet = ss.getSheetByName(SH.TETAPAN);
   if (tet.getLastRow() === 1) {
-    const root = DriveApp.createFolder('Koperasi-Sync');
+    const K = typeof KONFIG_SEKOLAH !== 'undefined' ? KONFIG_SEKOLAH : {};
+    const induk = K.FOLDER_INDUK_ID ? DriveApp.getFolderById(K.FOLDER_INDUK_ID) : null;
+    const root = induk ? induk.createFolder('Koperasi-Sync') : DriveApp.createFolder('Koperasi-Sync');
     const masuk = root.createFolder('masuk'), keluar = root.createFolder('keluar'), hasil = root.createFolder('hasil');
     keluar.createFolder('selesai');
-    tet.getRange(2, 1, 13, 3).setValues([
-      ['NAMA_KOPERASI', 'Koperasi SMTMBP Berhad (SMT Melaka)', 'Dipaparkan pada portal & resit'],
-      ['SESI', '2026', ''],
-      ['DOMAIN', 'moe-dl.edu.my', 'Hanya akaun domain ini boleh membeli'],
-      ['AMBANG_HABIS', 2, 'Stok <= nilai ini: pelajar nampak "Habis Dijual" + alert admin'],
-      ['TEMPOH_TEMPAHAN_JAM', 24, 'Pesanan tanpa bukti bayaran dibatalkan selepas N jam; stok dipulangkan'],
-      ['BANK_NAMA', 'Bank Rakyat', ''],
-      ['BANK_AKAUN', '1101134524', ''],
-      ['BANK_PEMILIK', 'Koperasi Sekolah Menengah Teknik Melaka', ''],
-      ['DUITNOW_PAYLOAD', '', 'Teks penuh QR DuitNow statik koperasi (bermula 0002...)'],
-      ['DUITNOW_MOD', 'STATIK', 'STATIK | DINAMIK_UJIKAJI (QR dengan jumlah terisi sendiri — uji dengan QR koperasi dahulu)'],
-      ['WAJIB_BERDAFTAR', 'TIDAK', 'YA = hanya pelajar yang disahkan dari PC koperasi boleh membeli'],
-      ['FOLDER_SYNC', root.getId(), 'Jangan ubah. Folder Koperasi-Sync'],
-      ['FOLDER_IDS', JSON.stringify({ masuk: masuk.getId(), keluar: keluar.getId(), hasil: hasil.getId() }), 'Jangan ubah'],
-    ]);
+    const rows = TETAPAN_ASAS.map(function (t) { return [t[0], K[t[0]] !== undefined ? K[t[0]] : t[1], t[2]]; });
+    rows.push(['FOLDER_SYNC', root.getId(), 'Jangan ubah. Folder Koperasi-Sync']);
+    rows.push(['FOLDER_IDS', JSON.stringify({ masuk: masuk.getId(), keluar: keluar.getId(), hasil: hasil.getId() }), 'Jangan ubah']);
+    tet.getRange(2, 1, rows.length, 3).setValues(rows);
+  } else {
+    // Pemasangan lama: tambah tetapan baharu yang belum ada
+    const ada = tet.getRange(1, 1, tet.getLastRow(), 1).getValues().map(function (r) { return String(r[0]); });
+    const K = typeof KONFIG_SEKOLAH !== 'undefined' ? KONFIG_SEKOLAH : {};
+    TETAPAN_ASAS.forEach(function (t) { if (ada.indexOf(t[0]) < 0) tet.appendRow([t[0], K[t[0]] !== undefined ? K[t[0]] : t[1], t[2]]); });
   }
   // Pencetus: segerak setiap minit
   ScriptApp.getProjectTriggers().forEach(function (t) {
@@ -131,7 +157,8 @@ function muatAwal() {
     return {
       emel: e, pelajar: profil_(e), katalog: katalogAwam_(),
       tetapan: {
-        nama: tetapan_('NAMA_KOPERASI'), sesi: tetapan_('SESI'), tempohJam: Number(tetapan_('TEMPOH_TEMPAHAN_JAM')) || 24,
+        nama: tetapan_('NAMA_KOPERASI'), namaPendek: infoSekolah_().namaPendek, tingkatan: senarai_('TINGKATAN'), aliran: senarai_('ALIRAN'),
+        sesi: tetapan_('SESI'), tempohJam: Number(tetapan_('TEMPOH_TEMPAHAN_JAM')) || 24,
         bank: { nama: tetapan_('BANK_NAMA'), akaun: tetapan_('BANK_AKAUN'), pemilik: tetapan_('BANK_PEMILIK') },
       },
     };
@@ -148,7 +175,7 @@ function simpanProfil(p) {
     if (ada && String(ada.nilai[7]).toUpperCase() === 'YA') throw new RalatPengguna('Profil sudah disahkan koperasi. Hubungi koperasi untuk perubahan.');
     const nama = String(p.nama || '').trim().slice(0, 100), kelas = String(p.kelas || '').trim().slice(0, 40);
     if (!nama || !kelas) throw new RalatPengguna('Nama dan kelas wajib diisi.');
-    if (['T4', 'T5'].indexOf(p.tingkatan) < 0 || STREAMS.indexOf(p.aliran) < 0 ||
+    if (kodSenarai_('TINGKATAN').indexOf(p.tingkatan) < 0 || kodSenarai_('ALIRAN').indexOf(p.aliran) < 0 ||
         ['LELAKI', 'PEREMPUAN'].indexOf(p.jantina) < 0 || ['ASRAMA', 'HARIAN'].indexOf(p.kediaman) < 0) {
       throw new RalatPengguna('Maklumat profil tidak lengkap.');
     }
@@ -500,7 +527,7 @@ function eksportStok_(paksa) {
   const alert = bacaJadual_(sheet_(SH.ALERT)).filter(function (a) { return a.Status === 'BARU'; })
     .map(function (a) { return { masa: iso_(a.Masa), sku: a.SKU, nama: a.Nama, stok: a.Stok, jenis: a.Jenis }; });
   const data = {
-    dikemaskini: new Date().toISOString(), ambang: ambang_(), sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
+    dikemaskini: new Date().toISOString(), ambang: ambang_(), sekolah: infoSekolah_(), sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
     stok: bacaStok_().map(function (s) {
       return { sku: s.SKU, produkId: s.ProdukID, tingkatan: s.Tingkatan, kategori: s.Kategori, nama: s.Nama, jantina: s.Jantina,
                saiz: s.Saiz, harga: s.Harga, stok: s.Stok, pratempah: s.Pratempah, benarPratempah: s.BenarPratempah === 'YA',
@@ -649,7 +676,11 @@ function tetapan_(k) {
     TETAPAN_CACHE = {};
     sheet_(SH.TETAPAN).getDataRange().getValues().slice(1).forEach(function (r) { TETAPAN_CACHE[r[0]] = r[1]; });
   }
-  return TETAPAN_CACHE[k];
+  if (TETAPAN_CACHE[k] !== undefined) return TETAPAN_CACHE[k];
+  // Belum ada dalam tab Tetapan (pemasangan lama): guna Sekolah.gs, kemudian nilai lalai
+  if (typeof KONFIG_SEKOLAH !== 'undefined' && KONFIG_SEKOLAH[k] !== undefined) return KONFIG_SEKOLAH[k];
+  const lalai = TETAPAN_ASAS.filter(function (t) { return t[0] === k; })[0];
+  return lalai ? lalai[1] : undefined;
 }
 function ambang_() { const n = Number(tetapan_('AMBANG_HABIS')); return isNaN(n) ? 2 : n; }
 function folder_(n) { return DriveApp.getFolderById(JSON.parse(tetapan_('FOLDER_IDS'))[n]); }

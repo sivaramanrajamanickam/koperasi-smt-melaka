@@ -109,14 +109,14 @@
   /* ---------------- Muat kod Apps Script sebenar ---------------- */
   const EKSPORT = ['setup', 'muatAwal', 'muatKatalog', 'simpanProfil', 'buatPesanan', 'pesananSaya', 'bukaPesanan', 'hantarBukti',
     'batalPesanan', 'prosesSync', 'jalankanArahan_', 'bacaPesanan_', 'bacaStok_', 'bacaJadual_', 'tetapan_', 'bina_', 'crc16_', 'tlv_',
-    'qrDenganJumlah_', 'denganKunci_', 'sheet_'];
+    'qrDenganJumlah_', 'denganKunci_', 'sheet_', 'infoSekolah_'];
   let G = null;
   async function init() {
     if (G) return G;
-    const [seed, code] = await Promise.all(['gas/Seed.gs', 'gas/Code.gs'].map(u => fetch(u).then(r => r.text())));
+    const [sekolah, seed, code] = await Promise.all(['gas/Sekolah.gs', 'gas/Seed.gs', 'gas/Code.gs'].map(u => fetch(u).then(r => r.text())));
     const names = ['SpreadsheetApp', 'DriveApp', 'Utilities', 'CacheService', 'LockService', 'Session', 'ScriptApp', 'HtmlService'];
     // eslint-disable-next-line no-new-func
-    G = new Function(...names, seed + '\n' + code + '\nreturn {' + EKSPORT.join(',') + '};')(
+    G = new Function(...names, sekolah + '\n' + seed + '\n' + code + '\nreturn {' + EKSPORT.join(',') + '};')(
       SpreadsheetApp, DriveApp, Utilities, CacheService, LockService, Session, ScriptApp, HtmlService);
     if (!load()) seedDemo();
     return G;

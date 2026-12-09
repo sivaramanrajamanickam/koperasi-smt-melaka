@@ -8,7 +8,7 @@ const { load } = require('../demo/gas-sim');
 
 const GAS = process.env.GAS_DIR || path.join(__dirname, '..', '..', 'apps-script');
 const sync = fs.mkdtempSync(path.join(os.tmpdir(), 'kopsync-'));
-const g = load([path.join(GAS, 'Seed.gs'), path.join(GAS, 'Code.gs')], { syncRoot: sync, userEmail: 'ali@moe-dl.edu.my' });
+const g = load([path.join(GAS, 'Sekolah.gs'), path.join(GAS, 'Seed.gs'), path.join(GAS, 'Code.gs')], { syncRoot: sync, userEmail: 'ali@moe-dl.edu.my' });
 const c = g.ctx;
 const stokOf = sku => g.sheets.Stok.rows.find(r => r[0] === sku)[9];
 const pra = sku => g.sheets.Stok.rows.find(r => r[0] === sku)[10];

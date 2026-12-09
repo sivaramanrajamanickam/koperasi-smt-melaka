@@ -16,5 +16,6 @@ fs.writeFileSync(path.join(OUT, 'admin.html'), adm);
 for (const f of ['engine.js', 'student-shim.js', 'admin-shim.js', 'sheet.html', 'index.html']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, f));
 fs.copyFileSync(path.join(R, 'apps-script/Code.gs'), path.join(OUT, 'gas/Code.gs'));
 fs.copyFileSync(path.join(R, 'apps-script/Seed.gs'), path.join(OUT, 'gas/Seed.gs'));
+fs.copyFileSync(path.join(R, 'apps-script/Sekolah.gs'), path.join(OUT, 'gas/Sekolah.gs'));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 console.log('Siap:', fs.readdirSync(OUT).join(', '));

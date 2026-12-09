@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Koperasi SMT Melaka — Portal Pelajar</title>
+<title>Portal Pelajar Koperasi</title>
 <?!= HtmlService.createHtmlOutputFromFile('QRLib').getContent(); ?>
 <style>
   :root { --o:#ee5a24; --o2:#fff1ea; --g:#1e2235; --k:#6b7280; --h:#16a34a; --m:#dc2626; --y:#b45309; --r:14px; }
@@ -55,7 +55,7 @@
 <div class="top">
   <div class="strip" id="strip">Jualan Rasmi Koperasi — log masuk dengan akaun DELIMa (MOE) anda</div>
   <div class="bar">
-    <h1 id="tajuk">Koperasi SMT Melaka<small id="subtajuk"></small></h1>
+    <h1><span id="tajuk">Koperasi</span><small id="subtajuk"></small></h1>
     <div id="userbox" class="hidden row">
       <span id="uname" style="font-size:13px"></span>
       <button class="btn btn-w" onclick="tunjuk('pesanan')">Pesanan Saya</button>
@@ -77,11 +77,11 @@
     <label>Nama penuh (seperti dalam MyKad)</label><input id="pfNama">
     <div class="g2">
       <div><label>Emel MOE</label><input id="pfEmel" disabled></div>
-      <div><label>Kelas</label><input id="pfKelas" placeholder="4 Kejuruteraan 1"></div>
+      <div><label>Kelas</label><input id="pfKelas" placeholder="cth 4 Bestari"></div>
     </div>
     <div class="g2">
-      <div><label>Tingkatan</label><select id="pfForm"><option value="T4">Tingkatan 4</option><option value="T5">Tingkatan 5</option></select></div>
-      <div><label>Aliran</label><select id="pfStream"><option value="KEJURUTERAAN">Kejuruteraan</option><option value="SAINS_PERTANIAN">Sains Pertanian</option><option value="PERDAGANGAN">Perdagangan</option><option value="LAIN">Lain-lain</option></select></div>
+      <div><label>Tingkatan</label><select id="pfForm"></select></div>
+      <div><label>Aliran</label><select id="pfStream"></select></div>
       <div><label>Jantina</label><select id="pfGender"><option value="LELAKI">Lelaki</option><option value="PEREMPUAN">Perempuan</option></select></div>
       <div><label>Kediaman</label><select id="pfHostel"><option value="ASRAMA">Pelajar Asrama</option><option value="HARIAN">Pelajar Harian</option></select></div>
     </div>
@@ -146,7 +146,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const $ = id => document.getElementById(id);
 const LABEL = { MENUNGGU_BAYARAN:'Menunggu bayaran', BAYARAN_DIHANTAR:'Bukti dihantar — menunggu semakan', DISAHKAN:'Bayaran disahkan',
   DIBUNGKUS:'Sedia untuk diambil', DIAMBIL:'Sudah diambil', DITOLAK:'Ditolak', BATAL:'Dibatalkan' };
-const STREAM = { KEJURUTERAAN:'Kejuruteraan', SAINS_PERTANIAN:'Sains Pertanian', PERDAGANGAN:'Perdagangan', LAIN:'Lain-lain' };
+let STREAM = {}, TING = {};
+const pilihan = l => l.map(x => `<option value="${esc(x.kod)}">${esc(x.label)}</option>`).join('');
 
 /** Panggil fungsi Apps Script dan pulangkan Promise */
 function gs(fn, ...args) {
@@ -170,6 +171,9 @@ async function mula() {
   const r = await gs('muatAwal');
   if (!r.ok) { $('muatTajuk').textContent = 'Tidak dapat log masuk'; $('loginErr').textContent = r.ralat; return; }
   CFG = r.tetapan; EMEL = r.emel; ME = r.pelajar; PRODUK = r.katalog;
+  $('tajuk').textContent = CFG.namaPendek || CFG.nama; document.title = (CFG.namaPendek || CFG.nama) + ' — Portal Pelajar';
+  STREAM = Object.fromEntries((CFG.aliran || []).map(x => [x.kod, x.label])); TING = Object.fromEntries((CFG.tingkatan || []).map(x => [x.kod, x.label]));
+  $('pfForm').innerHTML = pilihan(CFG.tingkatan || []); $('pfStream').innerHTML = pilihan(CFG.aliran || []);
   $('subtajuk').textContent = CFG.nama + ' • Sesi ' + CFG.sesi;
   $('strip').textContent = `${CFG.bank.nama}: ${CFG.bank.akaun} • Log masuk sebagai ${EMEL}`;
   $('tempoh').textContent = CFG.tempohJam; $('uname').textContent = EMEL;
@@ -181,9 +185,9 @@ function selepasMasuk() {
     $('userbox').classList.remove('hidden');
     return tunjuk('profil');
   }
-  FORM = ME.tingkatan || 'T4';
+  FORM = ME.tingkatan || (CFG.tingkatan[0] || {}).kod;
   $('pNama').textContent = ME.nama + (ME.disahkan ? ' ✓' : '');
-  $('pInfo').textContent = [ME.kelas, ME.tingkatan === 'T5' ? 'Tingkatan 5' : 'Tingkatan 4', STREAM[ME.aliran], ME.jantina, ME.kediaman === 'ASRAMA' ? 'Asrama' : 'Harian']
+  $('pInfo').textContent = [ME.kelas, TING[ME.tingkatan] || ME.tingkatan, STREAM[ME.aliran] || ME.aliran, ME.jantina, ME.kediaman === 'ASRAMA' ? 'Asrama' : 'Harian']
     .filter(Boolean).join(' • ') + (ME.disahkan ? '' : ' • (profil belum disahkan koperasi)');
   for (const sku of Object.keys(TROLI)) if (!cariVarian(sku)) delete TROLI[sku];
   lukis(); tunjuk('kedai');
@@ -213,7 +217,7 @@ function layak(p) {
 }
 function lukis() {
   const forms = [...new Set(PRODUK.map(p => p.tingkatan))].filter(Boolean);
-  $('formTabs').innerHTML = forms.map(f => `<button class="tab ${f === FORM ? 'on' : ''}" onclick="FORM='${f}';KAT='Semua';lukis()">Katalog ${f === 'T5' ? 'Tingkatan 5' : 'Tingkatan 4'}</button>`).join('')
+  $('formTabs').innerHTML = forms.map(f => `<button class="tab ${f === FORM ? 'on' : ''}" onclick="FORM='${f}';KAT='Semua';lukis()">Katalog ${esc(TING[f] || f)}</button>`).join('')
     + `<button class="tab" onclick="ubahProfil()">✎ Profil</button>`;
   const cats = ['Semua', ...new Set(PRODUK.filter(p => p.tingkatan === FORM).map(p => p.kategori))];
   $('catTabs').innerHTML = cats.map((c, i) => `<button class="tab ${c === KAT ? 'on' : ''}" data-k="${i}">${esc(c)}</button>`).join('');

@@ -52,7 +52,7 @@
   }
 
   const routes = [
-    ['GET', /^\/api\/me$/, () => ({ admin: admin(), perluSetup: false })],
+    ['GET', /^\/api\/me$/, () => ({ admin: admin(), perluSetup: false, sekolah: KopDemo.run('', G => G.infoSekolah_()) })],
     ['POST', /^\/api\/login$/, (m, b) => {
       const a = KopDemo.pc().admins.find(x => x.active && x.username === String(b.username || '').toLowerCase() && x.password === b.password);
       if (!a) throw new Ralat('Nama pengguna atau kata laluan salah. (Demo: demo / demo1234)');
@@ -205,7 +205,7 @@
     w.document.write(`<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><title>Slip ${esc(o.id)}</title>
 <style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #e5e7eb;text-align:left}
 .h{display:flex;justify-content:space-between;border-bottom:3px solid #ee5a24;padding-bottom:10px}@media print{button{display:none}}</style></head><body>
-<div class="h"><div><h2 style="margin:0">Koperasi SMT Melaka</h2><div>SLIP BUNGKUSAN / RESIT (DEMO)</div></div><div style="text-align:right"><b>${esc(o.id)}</b><br>${new Date(o.masa).toLocaleString('ms-MY')}</div></div>
+<div class="h"><div><h2 style="margin:0">${esc(KopDemo.run("", G => G.infoSekolah_()).nama)}</h2><div>SLIP BUNGKUSAN / RESIT (DEMO)</div></div><div style="text-align:right"><b>${esc(o.id)}</b><br>${new Date(o.masa).toLocaleString('ms-MY')}</div></div>
 <p><b>Pelajar:</b> ${esc(o.nama)}${o.pelajar ? ' (' + esc(o.pelajar.no_kp) + ')' : ''}<br><b>Kelas:</b> ${esc(o.kelas)}<br><b>Akaun MOE:</b> ${esc(o.emel)}<br><b>Penjaga:</b> ${esc(o.penjaga)} (${esc(o.telefon)})</p>
 <table><tr><th>✓</th><th>Item</th><th>Kuantiti</th><th style="text-align:right">Jumlah</th></tr>
 ${o.item.map(i => `<tr><td><input type="checkbox"></td><td>${esc(i.nama)} <b>${esc([i.jantina, i.saiz].filter(Boolean).join(', '))}</b>${i.pratempah ? ' [pratempah ' + i.pratempah + ']' : ''}</td><td>${i.qty}</td><td style="text-align:right">${RM(i.qty * i.harga)}</td></tr>`).join('')}

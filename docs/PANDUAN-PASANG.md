@@ -1,46 +1,40 @@
 # Panduan pasang (sistem sebenar)
 
-Anggaran masa: 45–60 minit. Perlu: akaun Google **koperasi** `@moe-dl.edu.my` (bukan akaun peribadi), PC koperasi (Windows/macOS) dengan internet.
+Panduan penuh langkah demi langkah (termasuk serah tugas): lihat dokumen panduan yang dikongsi oleh pentadbir projek.
+Ringkasan di bawah.
 
-## Bahagian A — Google Sheet & portal pelajar (akaun koperasi)
+## Sekolah / guru baharu — fail yang perlu diubah
 
-1. Log masuk akaun Google koperasi. Cipta Google Sheet baharu bernama **Koperasi SMT Melaka**.
-2. **Extensions → Apps Script.** Padam kod contoh, kemudian cipta 4 fail dan tampal isi dari folder `apps-script/`:
-   - `Code.gs` (ganti fail sedia ada), `Seed.gs` (Script baru)
-   - `Pelajar` dan `QRLib` (HTML baru — tanpa `.html` pada nama)
-3. Pilih fungsi `setup` → **Run** → benarkan akses. Ini mencipta tab Sheet, 157 SKU katalog, folder Drive **Koperasi-Sync**, dan pencetus setiap minit.
-4. **Deploy → New deployment → Web app**
-   - Execute as: **Me (akaun koperasi)**
-   - Who has access: **Anyone within moe-dl.edu.my**
-   - Salin URL `.../exec`.
-5. Isi stok sebenar dalam tab **Stok** (lajur `Stok`). Semak tab **Tetapan** (akaun bank, ambang, tempoh tempahan).
-6. Uji: buka URL `/exec` dengan akaun pelajar DELIMa ujian. Buat satu pesanan, muat naik slip, kemudian batalkan.
-7. **Google Site** (selepas Cikgu setuju): *Insert → Embed → By URL*, tampal URL `/exec`. Kod embed Gemini lama boleh dibuang. Jika embed bermasalah pada telefon, letak butang "Beli sekarang" yang memaut ke URL `/exec`.
+| Fail | Ubah apa |
+| --- | --- |
+| `apps-script/Sekolah.gs` | Nama koperasi, sesi, bank, senarai tingkatan & aliran, (pilihan) ID folder Shared Drive |
+| `apps-script/Seed.gs` | Katalog awal. Sekolah baharu: guna `templat/Seed-kosong.gs`, kemudian import `templat/katalog-templat.csv` ke tab Stok (lihat `templat/PANDUAN-KATALOG.md`) |
+| `pc-koperasi/.env` | Dicipta automatik oleh `pasang-windows.bat` (laluan folder Koperasi-Sync) |
 
-### QR DuitNow (pilihan)
-1. Imbas QR DuitNow koperasi dengan apl pengimbas QR, salin teks penuh (bermula `000201`).
-2. Uji di portal admin PC (tab *Segerak & QR*), kemudian tampal ke `DUITNOW_PAYLOAD` dalam tab Tetapan.
-3. Kekalkan `DUITNOW_MOD = STATIK` sehingga mod `DINAMIK_UJIKAJI` diuji dengan aplikasi bank yang biasa digunakan ibu bapa (MyRakyat, MAE, CIMB, TnG, dll).
+Kod lain (`Code.gs`, `Pelajar.html`, `QRLib.html`, `pc-koperasi/src`) tidak perlu diubah. Selepas `setup()`, semua tetapan boleh diubah terus dalam tab **Tetapan**.
 
-## Bahagian B — PC koperasi
+## A — Google (akaun DELIMa pemilik)
+1. Cipta Google Sheet → **Extensions → Apps Script**. Cipta 5 fail dari folder `apps-script/`: `Code.gs`, `Sekolah.gs`, `Seed.gs`, `Pelajar` (HTML), `QRLib` (HTML).
+2. Jalankan `setup` → benarkan akses. Tab Sheet, folder **Koperasi-Sync** dan pencetus setiap minit dicipta.
+3. **Deploy → New deployment → Web app** · Execute as: **Me** · Access: **Anyone within moe-dl.edu.my** → salin URL `/exec`.
 
-1. Pasang **Google Drive for Desktop** dan log masuk akaun **koperasi** yang sama. Pastikan folder `My Drive/Koperasi-Sync` kelihatan (pilih *Mirror files* supaya fail sentiasa ada dalam PC).
-2. Pasang **Node.js 22 LTS** atau lebih baharu.
-3. Salin folder `pc-koperasi` ke PC (cth `C:\Koperasi\pc-koperasi`), kemudian dalam Command Prompt:
-   ```
-   cd C:\Koperasi\pc-koperasi
-   npm install
-   copy .env.example .env
-   ```
-4. Edit `.env`: `SYNC_DIR=G:\My Drive\Koperasi-Sync` (ikut huruf pemacu Google Drive pada PC).
-5. `npm start`, buka http://localhost:3001, cipta akaun admin pertama.
-6. Tab **Pelajar** → import CSV senarai pelajar (format: `docs/contoh/senarai-pelajar-contoh.csv`).
-7. (Pilihan) Jadikan `npm start` berjalan automatik bila PC dihidupkan (Task Scheduler pada Windows).
+### Folder Koperasi-Sync
+- Lalai: dalam **My Drive** pemilik. Struktur: `masuk/` (pesanan + slip), `keluar/` (arahan dari PC), `keluar/selesai/`, `hasil/`, `stok.json`.
+- Disyorkan jika sekolah benarkan: **Shared Drive** koperasi. Cipta folder dalam Shared Drive, salin ID-nya (hujung URL) ke `FOLDER_INDUK_ID` dalam `Sekolah.gs` **sebelum** `setup()`. Data tidak terikat pada seorang guru.
+- Jangan ubah nama, pindah atau padam subfolder; jangan edit fail di dalamnya.
 
-## Serah tugas admin
-- **PC:** admin lama tambah admin baru (tab *Admin & Backup*), kemudian nyahaktifkan akaun lama. Jika kata laluan hilang: `npm run reset-admin -- namapengguna katalaluanbaru` pada PC.
-- **Google:** semua fail milik akaun koperasi, jadi hanya kata laluan akaun koperasi perlu diserahkan melalui pentadbir DELIMa sekolah.
+## B — PC koperasi (Windows)
+1. Pasang **Node.js LTS** (nodejs.org) dan **Google Drive for Desktop** (log masuk akaun pemilik; *My Drive → Mirror files*).
+2. Salin folder `pc-koperasi` ke PC, klik dua kali **`pasang-windows.bat`**. Ia memasang pakej, mencari folder Koperasi-Sync, menulis `.env` dan (pilihan) memasang auto-mula.
+3. Buka http://localhost:3001 → cipta admin pertama → import senarai pelajar (CSV).
+4. Seterusnya, guna **`mula-koperasi.bat`** untuk memulakan portal admin. macOS: `pasang-mac.command`.
+
+Hanya **satu PC** menjalankan `pc-koperasi` pada satu masa (pangkalan data pelajar & arkib slip ada dalam PC itu). PC/laptop lain boleh membuka portal admin melalui rangkaian jika dipilih semasa pemasangan (`ADMIN_HOST=0.0.0.0`).
+
+## Serah tugas
+- **Google:** pindah pemilikan Sheet + folder Koperasi-Sync (dan semua fail di dalamnya) kepada guru baharu → guru baharu jalankan `setup` (pencetus) + **New deployment** (URL baharu, kemas kini Google Site) → guru lama padam pencetus & arkibkan deployment lama. Jika guna Shared Drive: tambah guru baharu sebagai *Manager*; pemilikan fail tidak perlu dipindah.
+- **PC:** admin lama tambah admin baharu (tab *Admin & Backup*) → nyahaktif akaun lama. Drive for Desktop log masuk akaun guru baharu → jalankan semula `pasang-windows.bat` jika laluan folder berubah. Kata laluan hilang: `npm run reset-admin -- namapengguna katalaluanbaru`.
 
 ## Backup
 - Automatik setiap hari: `pc-koperasi/data/backup/` (30 hari). Salin folder `data/` ke pemacu luaran setiap minggu.
-- Google Sheet ada sejarah versi sendiri (*File → Version history*).
+- Google Sheet: *File → Version history*; *File → Make a copy* sebelum sesi baharu.

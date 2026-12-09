@@ -44,7 +44,7 @@
 </style><style>.pend { font-size:11px; color:#1d4ed8; } .syncok { color:#15803d; } .syncbad { color:#b91c1c; }</style>
 </head>
 <body>
-<header><h1>Portal Admin Koperasi <small>— PC koperasi</small></h1><small id="syncKecil"></small><small id="siapa"></small>
+<header><h1><span id="namaKop">Portal Admin Koperasi</span> <small>— PC koperasi</small></h1><small id="syncKecil"></small><small id="siapa"></small>
   <button class="b b-k hidden" id="btnKeluar" onclick="keluar()">Log keluar</button></header>
 
 <div id="v-masuk" class="hidden"><div class="kad center">
@@ -186,8 +186,8 @@
   <div class="g2">
     <div><label>No. MyKad</label><input id="plKp" style="width:100%"></div>
     <div><label>Kelas</label><input id="plKelas" style="width:100%"></div>
-    <div><label>Tingkatan</label><select id="plTing" style="width:100%"><option>T4</option><option>T5</option></select></div>
-    <div><label>Aliran</label><select id="plAliran" style="width:100%"><option>KEJURUTERAAN</option><option>SAINS_PERTANIAN</option><option>PERDAGANGAN</option><option>LAIN</option></select></div>
+    <div><label>Tingkatan</label><select id="plTing" style="width:100%"></select></div>
+    <div><label>Aliran</label><select id="plAliran" style="width:100%"></select></div>
     <div><label>Jantina</label><select id="plJantina" style="width:100%"><option>LELAKI</option><option>PEREMPUAN</option></select></div>
     <div><label>Kediaman</label><select id="plKediaman" style="width:100%"><option>ASRAMA</option><option>HARIAN</option></select></div>
   </div>
@@ -213,9 +213,17 @@ async function api(url, opt = {}) {
 function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 4000); }
 function tutup(id) { $(id).classList.remove('on'); }
 
-let SETUP = false;
+let SETUP = false, SEKOLAH = {};
+function pasangSekolah(k) {
+  SEKOLAH = k || {};
+  const opt = (l, lalai) => (l && l.length ? l : lalai).map(x => `<option value="${esc(x.kod)}">${esc(x.label)} (${esc(x.kod)})</option>`).join('');
+  if (SEKOLAH.namaPendek) { $('namaKop').textContent = 'Portal Admin — ' + SEKOLAH.namaPendek; document.title = 'Admin ' + SEKOLAH.namaPendek; }
+  $('plTing').innerHTML = opt(SEKOLAH.tingkatan, [{ kod: 'T4', label: 'Tingkatan 4' }, { kod: 'T5', label: 'Tingkatan 5' }]);
+  $('plAliran').innerHTML = opt(SEKOLAH.aliran, [{ kod: 'UMUM', label: 'Umum' }]);
+}
 async function mula() {
   const r = await api('/api/me');
+  pasangSekolah(r.sekolah);
   if (r.admin) return masukApp(r.admin);
   SETUP = r.perluSetup;
   $('v-masuk').classList.remove('hidden');
@@ -312,7 +320,7 @@ function lihat(id) {
           <tr><th>Rujukan dijangka</th><td>${esc(o.id)}</td></tr><tr><th>Emel MOE</th><td>${esc(o.emel)}</td></tr>
           <tr><th>Rekod PC</th><td>${o.pelajar ? `${esc(o.pelajar.nama)} · ${esc(o.pelajar.kelas)} · KP ${esc(o.pelajar.no_kp || '-')}` : '<span class="ralat">Tiada dalam pangkalan data pelajar</span>'}</td></tr>
           <tr><th>Penjaga</th><td>${esc(o.penjaga)} · ${esc(o.telefon)}</td></tr></table>
-        <p class="muted">Semak dalam penyata Bank Rakyat koperasi: jumlah, tarikh dan no. rujukan mesti sepadan sebelum sahkan.</p>
+        <p class="muted">Semak dalam penyata ${esc(SEKOLAH.bankNama || 'bank')} koperasi: jumlah, tarikh dan no. rujukan mesti sepadan sebelum sahkan.</p>
         <div style="font-size:13px">${o.item.map(i => `${i.qty}× ${esc(i.nama)} ${esc(varian(i))}`).join('<br>')}</div>
         <p>${o.status === 'BAYARAN_DIHANTAR' && !o.statusMenunggu.length ? `<button class="b b-h" onclick="status('${esc(id)}','DISAHKAN')">✓ Sahkan bayaran</button><button class="b b-m" onclick="tolak('${esc(id)}')">✕ Tolak</button>` : `<span class="st st-${o.status}">${LABEL[o.status]}</span>`}</p>
       </div></div>`;
@@ -361,7 +369,7 @@ async function muatPelajar() {
 }
 function borangPelajar(p) {
   $('plEmel').value = p.emel || ''; $('plNama').value = p.nama || ''; $('plKp').value = p.no_kp || ''; $('plKelas').value = p.kelas || '';
-  $('plTing').value = p.tingkatan || 'T4'; $('plAliran').value = p.aliran || 'KEJURUTERAAN'; $('plJantina').value = p.jantina || 'LELAKI'; $('plKediaman').value = p.kediaman || 'ASRAMA';
+  $('plTing').value = p.tingkatan || $('plTing').options[0]?.value || ''; $('plAliran').value = p.aliran || $('plAliran').options[0]?.value || ''; $('plJantina').value = p.jantina || 'LELAKI'; $('plKediaman').value = p.kediaman || 'ASRAMA';
   $('mPelajar').classList.add('on');
 }
 async function simpanPelajar() {

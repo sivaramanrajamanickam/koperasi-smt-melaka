@@ -40,8 +40,9 @@ Sistem jualan keperluan sekolah & asrama untuk Koperasi SMT Melaka (Sesi 2026).
 
 | Folder | Isi |
 |---|---|
-| `apps-script/` | `Code.gs` (backend), `Pelajar.html` (portal pelajar), `Seed.gs` (katalog awal 53 produk / 157 SKU daripada Google Site), `QRLib.html` (penjana QR, MIT) |
-| `pc-koperasi/` | Portal admin PC (Node.js 22+, SQLite terbina dalam). `npm start` untuk sebenar, `npm run demo` untuk demo, `npm test` untuk ujian |
+| `apps-script/` | `Code.gs` (backend), `Sekolah.gs` (**tetapan sekolah — satu-satunya fail untuk diubah oleh sekolah lain**), `Pelajar.html` (portal pelajar), `Seed.gs` (katalog contoh SMT Melaka, 157 SKU), `QRLib.html` (penjana QR, MIT) |
+| `templat/` | Katalog kosong untuk sekolah baharu: `katalog-templat.csv`, `PANDUAN-KATALOG.md`, `Seed-kosong.gs` |
+| `pc-koperasi/` | Portal admin PC (Node.js 22+, SQLite terbina dalam). `npm start` untuk sebenar, `npm run demo` untuk demo, `npm test` untuk ujian. Pemasangan Windows: klik `pasang-windows.bat`. |
 | `docs/` | [Panduan pasang](docs/PANDUAN-PASANG.md), [Demo langkah demi langkah](docs/DEMO.md), gambar skrin, contoh CSV pelajar |
 
 ## Demo dalam talian (tanpa pasang apa-apa)

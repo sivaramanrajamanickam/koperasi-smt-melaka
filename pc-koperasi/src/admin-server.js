@@ -62,7 +62,8 @@ function createAdminApp() {
   const page = (req, res) => { try { return need(req); } catch { res.status(401).send('Sesi tamat. Log masuk semula.'); return null; } };
 
   /* ---------- Log masuk ---------- */
-  app.get('/api/me', wrap(req => ({ admin: admin(req), perluSetup: auth.adminCount() === 0 })));
+  const sekolah = () => { try { return JSON.parse(getMeta('sekolah') || '{}'); } catch { return {}; } };
+  app.get('/api/me', wrap(req => ({ admin: admin(req), perluSetup: auth.adminCount() === 0, sekolah: sekolah() })));
   app.post('/api/setup', wrap((req, res) => {
     if (auth.adminCount() > 0) throw new UserError('Admin sudah wujud.');
     const u = auth.setAdmin(req.body.username, req.body.name, req.body.password);
@@ -123,7 +124,7 @@ function createAdminApp() {
     if (!page(req, res)) return;
     const o = db.prepare('SELECT * FROM pesanan WHERE id = ?').get(req.params.id);
     if (!o) return res.status(404).send('Tiada');
-    res.type('html').send(slipHtml(o, db.prepare('SELECT * FROM pelajar WHERE emel = ?').get(o.emel), 'Koperasi SMT Melaka'));
+    res.type('html').send(slipHtml(o, db.prepare('SELECT * FROM pelajar WHERE emel = ?').get(o.emel), sekolah().nama || 'Koperasi Sekolah'));
   });
 
   app.post('/api/orders/:id/status', wrap(req => {

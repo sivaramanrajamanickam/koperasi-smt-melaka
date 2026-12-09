@@ -31,7 +31,7 @@ const express = require('express');
 const { load } = require('./gas-sim');
 
 /* ---------------- "Google" (Apps Script dalam simulator) ---------------- */
-const gas = load([path.join(GAS_DIR, 'Seed.gs'), path.join(GAS_DIR, 'Code.gs')], { syncRoot: DEMO, userEmail: '' });
+const gas = load([path.join(GAS_DIR, 'Sekolah.gs'), path.join(GAS_DIR, 'Seed.gs'), path.join(GAS_DIR, 'Code.gs')], { syncRoot: DEMO, userEmail: '' });
 gas.ctx.__sheetUrl = `http://localhost:${STUDENT_PORT}/sheet`;
 gas.ctx.setup();
 // QR DuitNow REKAAN untuk demo (bukan akaun sebenar) — mod dinamik supaya jumlah & no. pesanan dimasukkan

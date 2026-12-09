@@ -1,0 +1,9 @@
+SKU,ProdukID,Tingkatan,Kategori,Nama,Keterangan,Jantina,Saiz,Harga,Stok,Pratempah,BenarPratempah,JejakStok,Wajib,Aliran,UntukJantina,Kediaman,Aktif,Susunan
+T1-YURAN,T1-YURAN,T1,Bayaran Asas,Saham + Yuran Koperasi,Saham RM10 + yuran pendaftaran RM1,,,11,0,0,TIDAK,TIDAK,YA,ALL,ALL,ALL,YA,1
+T1-BUKU,T1-BUKU,T1,Buku & Alat Tulis,Buku Tulis Panjang (10 unit),10 buku berlogo sekolah,,,20,100,0,TIDAK,YA,YA,ALL,ALL,ALL,YA,2
+T1-BAJU-L-M,T1-BAJU,T1,Pakaian,Baju Sukan Sekolah,,LELAKI,M,30,40,0,YA,YA,YA,ALL,ALL,ALL,YA,3
+T1-BAJU-L-L,T1-BAJU,T1,Pakaian,Baju Sukan Sekolah,,LELAKI,L,30,40,0,YA,YA,YA,ALL,ALL,ALL,YA,4
+T1-BAJU-P-M,T1-BAJU,T1,Pakaian,Baju Sukan Sekolah,,PEREMPUAN,M,32,40,0,YA,YA,YA,ALL,ALL,ALL,YA,5
+T1-TALI,T1-TALI,T1,Pakaian,Tali Leher,,,,18,60,0,TIDAK,YA,YA,ALL,LELAKI,ALL,YA,6
+T1-CADAR,T1-CADAR,T1,Asrama,Set Cadar Asrama,,,,27,50,0,YA,YA,YA,ALL,ALL,ASRAMA,YA,7
+T1-KALK,T1-KALK,T1,Alat Tulis,Kalkulator Saintifik,Pilihan,,,39,30,0,TIDAK,YA,TIDAK,ALL,ALL,ALL,YA,8
