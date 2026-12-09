@@ -9,6 +9,8 @@ pel = pel.replace(/<\?!=\s*HtmlService\.createHtmlOutputFromFile\('QRLib'\)\.get
 if (/<\?/.test(pel)) throw new Error('Scriptlet GAS tidak diganti dalam Pelajar.html');
 pel = pel.replace('<head>', () => '<head>\n' + tag('engine.js') + tag('student-shim.js'));
 fs.writeFileSync(path.join(OUT, 'student.html'), pel);
+const tel = rd('apps-script/Admin.html').replace('<head>', () => '<head>\n<script>window.KOP_DEMO_USER = "cikgu.demo@moe-dl.edu.my";</script>' + tag('engine.js') + tag('student-shim.js'));
+fs.writeFileSync(path.join(OUT, 'admin-telefon.html'), tel);
 let adm = rd('pc-koperasi/public-admin/index.html');
 const qr = rd('apps-script/QRLib.html');
 adm = adm.replace('<script>', () => qr + '\n' + tag('engine.js') + tag('admin-shim.js') + '\n<script>');

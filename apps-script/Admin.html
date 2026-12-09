@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Koperasi (telefon)</title>
+<style>
+  :root { --o:#ee5a24; --g:#1e2235; --k:#6b7280; --h:#16a34a; --m:#dc2626; --y:#b45309; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#f6f7fb; color:#111827; padding-bottom:76px; }
+  header { background:var(--g); color:#fff; padding:12px 14px; position:sticky; top:0; z-index:5; }
+  header b { font-size:16px; } header small { display:block; opacity:.75; font-size:12px; }
+  .wrap { max-width:720px; margin:0 auto; padding:12px; }
+  .kad { background:#fff; border-radius:14px; padding:12px 14px; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:10px; }
+  .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:10px; }
+  .stats .kad { margin:0; cursor:pointer; } .stats b { font-size:24px; display:block; } .stats span { font-size:12px; color:var(--k); }
+  nav { position:fixed; left:0; right:0; bottom:0; background:#fff; display:flex; box-shadow:0 -2px 10px rgba(0,0,0,.08); z-index:5; }
+  nav button { flex:1; border:0; background:none; padding:9px 2px 11px; font-size:11px; color:var(--k); position:relative; }
+  nav button.on { color:var(--o); font-weight:700; } nav button i { display:block; font-style:normal; font-size:20px; }
+  .bdg { position:absolute; top:4px; left:55%; background:var(--m); color:#fff; border-radius:999px; font-size:10px; padding:0 5px; min-width:16px; }
+  .btn { border:0; border-radius:10px; padding:10px 14px; font-weight:600; font-size:14px; cursor:pointer; }
+  .b-o { background:var(--o); color:#fff; } .b-h { background:var(--h); color:#fff; } .b-m { background:#fee2e2; color:var(--m); } .b-k { background:#e5e7eb; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  input, select, textarea { width:100%; padding:10px; border:1px solid #d1d5db; border-radius:10px; font:inherit; font-size:15px; background:#fff; }
+  .st { font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; background:#e5e7eb; white-space:nowrap; }
+  .st-MENUNGGU_BAYARAN { background:#fef3c7; color:var(--y);} .st-BAYARAN_DIHANTAR { background:#dbeafe; color:#1d4ed8; }
+  .st-DISAHKAN { background:#dcfce7; color:#15803d; } .st-DIBUNGKUS { background:#fde68a; color:#92400e; } .st-DIAMBIL { background:#e5e7eb; }
+  .st-DITOLAK, .st-BATAL { background:#fee2e2; color:#b91c1c; }
+  .muted { color:var(--k); font-size:12px; } .ralat { color:var(--m); font-weight:600; }
+  .hidden { display:none !important; }
+  .slip img { width:100%; border-radius:10px; border:1px solid #e5e7eb; }
+  .bub { max-width:85%; padding:8px 11px; border-radius:14px; font-size:14px; margin:6px 0; word-wrap:break-word; }
+  .bub .tx { white-space:pre-wrap; } .bub small { display:block; color:var(--k); font-size:11px; margin-top:3px; } .bub img { width:100%; border-radius:8px; margin-top:6px; }
+  .pel { background:#fff; border:1px solid #e5e7eb; } .adm { background:#ffedd5; margin-left:auto; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; margin-bottom:6px; }
+  .tab { border:0; background:#fff; padding:7px 12px; border-radius:999px; font-weight:600; font-size:13px; white-space:nowrap; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .tab.on { background:var(--o); color:#fff; }
+  #toast { position:fixed; top:12px; left:50%; transform:translateX(-50%); background:var(--g); color:#fff; padding:10px 16px; border-radius:10px; display:none; z-index:20; max-width:90%; }
+  .habis { border-left:4px solid var(--m); }
+</style>
+</head>
+<body>
+<header><b id="tajuk">Admin Koperasi</b><small id="siapa">Memuatkan…</small></header>
+<div class="wrap" id="isi"></div>
+<nav class="hidden" id="nav">
+  <button data-v="utama" class="on"><i>🏠</i>Utama</button>
+  <button data-v="semak"><i>🧾</i>Semak<span class="bdg hidden" id="bSemak"></span></button>
+  <button data-v="pesanan"><i>📦</i>Pesanan</button>
+  <button data-v="mesej"><i>💬</i>Mesej<span class="bdg hidden" id="bMesej"></span></button>
+  <button data-v="stok"><i>📊</i>Stok<span class="bdg hidden" id="bStok"></span></button>
+</nav>
+<div id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RM = n => 'RM ' + Number(n || 0).toFixed(2);
+const tarikh = s => s ? new Date(s).toLocaleString('ms-MY', { dateStyle:'short', timeStyle:'short' }) : '';
+const LABEL = { MENUNGGU_BAYARAN:'Menunggu bayaran', BAYARAN_DIHANTAR:'Perlu semak', DISAHKAN:'Disahkan', DIBUNGKUS:'Dibungkus', DIAMBIL:'Diambil', DITOLAK:'Ditolak', BATAL:'Batal' };
+// Tindakan yang dibenarkan (sama seperti BOLEH_TUKAR dalam Code.gs)
+const TINDAKAN = { MENUNGGU_BAYARAN:[['BATAL','Batalkan','b-m']], BAYARAN_DIHANTAR:[['DISAHKAN','✓ Sahkan bayaran','b-h'],['DITOLAK','✕ Tolak','b-m']],
+  DISAHKAN:[['DIBUNGKUS','📦 Sudah dibungkus','b-o'],['DITOLAK','Tolak','b-m']], DIBUNGKUS:[['DIAMBIL','✓ Sudah diambil','b-h']], DIAMBIL:[], DITOLAK:[], BATAL:[] };
+let V = 'utama', R = {}, PES = [], FSTAT = 'DISAHKAN', THREAD = null;
+
+function gs(fn, ...args) {
+  const cuba = n => new Promise(ok => google.script.run
+    .withSuccessHandler(r => ok(r || { ok:false, ralat:'Tiada respons' }))
+    .withFailureHandler(e => {
+      const m = e && e.message || 'Ralat rangkaian';
+      if (n < 3 && /too many|simultaneous/i.test(m)) setTimeout(() => cuba(n + 1).then(ok), 1500 * (n + 1));
+      else ok({ ok:false, ralat: m });
+    })[fn](...args));
+  return cuba(0);
+}
+function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3500); }
+function bdg(id, n) { $(id).textContent = n; $(id).classList.toggle('hidden', !n); }
+function ringkasan(r) {
+  if (!r) return; R = r;
+  bdg('bSemak', r.semak); bdg('bMesej', r.mesej); bdg('bStok', r.alert);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => ke(b.dataset.v));
+function ke(v, arg) {
+  V = v; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  window.scrollTo(0, 0);
+  ({ utama, semak, pesanan, mesej, stok })[v](arg);
+}
+
+async function mula() {
+  const r = await gs('adminMuat');
+  if (!r.ok) { $('siapa').textContent = ''; $('isi').innerHTML = `<div class="kad"><h3>Tiada akses</h3><p class="ralat">${esc(r.ralat)}</p></div>`; return; }
+  $('tajuk').textContent = 'Admin — ' + r.nama; $('siapa').textContent = r.admin + ' · portal telefon';
+  document.title = 'Admin ' + r.nama;
+  $('nav').classList.remove('hidden'); ringkasan(r.ringkasan); ke('utama');
+}
+
+function utama() {
+  $('isi').innerHTML = `<div class="stats">
+      <div class="kad" onclick="ke('semak')"><b>${R.semak}</b><span>🧾 Bukti bayaran perlu disemak</span></div>
+      <div class="kad" onclick="FSTAT='DISAHKAN';ke('pesanan')"><b>${R.bungkus}</b><span>📦 Disahkan — perlu dibungkus</span></div>
+      <div class="kad" onclick="FSTAT='DIBUNGKUS';ke('pesanan')"><b>${R.ambil}</b><span>Sedia untuk diambil</span></div>
+      <div class="kad" onclick="FSTAT='MENUNGGU_BAYARAN';ke('pesanan')"><b>${R.tunggu}</b><span>Menunggu bayaran</span></div>
+      <div class="kad" onclick="ke('mesej')"><b>${R.mesej}</b><span>💬 Mesej perlu dibalas</span></div>
+      <div class="kad" onclick="ke('stok')"><b>${R.alert}</b><span>⚠ Alert stok · 🔔 ${R.hajat} hajat</span></div>
+    </div>
+    <div class="kad"><b>Jualan disahkan</b><div style="font-size:22px;font-weight:800;color:var(--o)">${RM(R.jualan)}</div>
+    <p class="muted">Portal telefon ini memaparkan data dari Google Sheet sahaja. No. KP, pangkalan data pelajar penuh, eksport & backup kekal di PC koperasi. Perubahan di sini direkod sebagai "WEB:emel anda" dan sampai ke PC dalam ±1 minit.</p>
+    <button class="btn b-k" onclick="mula()">↻ Muat semula</button></div>`;
+}
+
+/* ---------- Semak bayaran ---------- */
+async function semak() {
+  $('isi').innerHTML = '<p class="muted">Memuatkan…</p>';
+  const r = await gs('adminPesanan', 'BAYARAN_DIHANTAR', '');
+  if (!r.ok) return $('isi').innerHTML = `<p class="ralat">${esc(r.ralat)}</p>`;
+  ringkasan(r.ringkasan); PES = r.pesanan;
+  $('isi').innerHTML = `<h3 style="margin:4px 0 10px">Bukti bayaran perlu disemak (${PES.length})</h3>` +
+    (PES.map(kadPesanan).join('') || '<div class="kad muted">Tiada. Semua bukti bayaran sudah disemak 👍</div>');
+}
+function kadPesanan(o) {
+  return `<div class="kad" onclick="buka('${esc(o.id)}')" style="cursor:pointer">
+    <div class="row" style="justify-content:space-between"><b>${esc(o.id)}</b><span class="st st-${o.status}">${LABEL[o.status] || o.status}</span></div>
+    <div>${esc(o.nama)} <span class="muted">· ${esc(o.kelas)}</span></div>
+    <div class="row" style="justify-content:space-between"><span class="muted">${tarikh(o.masa)}${o.rujukanBank ? ' · Ruj: ' + esc(o.rujukanBank) : ''}</span><b>${RM(o.jumlah)}</b></div></div>`;
+}
+async function buka(id) {
+  const o = PES.find(x => x.id === id); if (!o) return;
+  const t = (TINDAKAN[o.status] || []).map(([s, l, c]) => `<button class="btn ${c}" onclick="tukar('${esc(o.id)}','${s}')">${l}</button>`).join('');
+  $('isi').innerHTML = `<button class="btn b-k" onclick="ke('${V}')">← Kembali</button>
+    <div class="kad" style="margin-top:10px">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(o.id)}</h3><span class="st st-${o.status}">${LABEL[o.status]}</span></div>
+      <p style="margin:6px 0">${esc(o.nama)} · ${esc(o.kelas)}<br><span class="muted">${esc(o.emel)} · Penjaga: ${esc(o.penjaga)} (${esc(o.telefon)})</span></p>
+      <table style="width:100%;font-size:14px">${o.item.map(i => `<tr><td>${i.qty}× ${esc(i.nama)} <span class="muted">${esc([i.jantina, i.saiz].filter(Boolean).join(' '))}${i.pratempah ? ' · pratempah ' + i.pratempah : ''}</span></td></tr>`).join('')}</table>
+      <p style="font-size:20px;font-weight:800;margin:8px 0">${RM(o.jumlah)}</p>
+      <p class="muted">No. rujukan bank: <b>${esc(o.rujukanBank || '-')}</b> · Masa pindahan: ${esc(String(o.masaBayar || '-').replace('T', ' '))}<br>
+        Semak dalam penyata ${esc(R.bank || 'bank')} koperasi: jumlah, tarikh & rujukan mesti sepadan sebelum sahkan.</p>
+      ${o.catatan ? `<p class="ralat">Catatan: ${esc(o.catatan)}</p>` : ''}
+      <div class="row">${t}</div>
+    </div>
+    ${o.resit ? `<div class="kad slip" id="slip"><button class="btn b-k" onclick="slip('${esc(o.id)}')">🧾 Papar slip bayaran</button></div>` : ''}`;
+  if (o.resit && o.status === 'BAYARAN_DIHANTAR') slip(o.id);
+}
+async function slip(id) {
+  $('slip').innerHTML = '<p class="muted">Memuatkan slip…</p>';
+  const r = await gs('adminSlip', id);
+  if (!r.ok) return $('slip').innerHTML = `<p class="ralat">${esc(r.ralat)}</p>`;
+  const url = 'data:' + r.mime + ';base64,' + r.data;
+  $('slip').innerHTML = /pdf/.test(r.mime)
+    ? `<p>Slip PDF.</p><a class="btn b-o" style="text-decoration:none;display:inline-block" download="${esc(r.nama)}" href="${url}">Buka / muat turun PDF</a>`
+    : `<img src="${url}" alt="Slip bayaran">`;
+}
+async function tukar(id, s) {
+  let catatan;
+  if (s === 'DITOLAK') { catatan = prompt('Sebab ditolak (dipaparkan kepada pelajar):', 'Bukti bayaran tidak sah / jumlah tidak sepadan'); if (catatan === null) return; }
+  else if (!confirm(`${id} → ${LABEL[s]}?`)) return;
+  const r = await gs('adminStatus', id, s, catatan);
+  if (!r.ok) return toast(r.ralat);
+  ringkasan(r.ringkasan); toast(`${id} → ${LABEL[s]}`);
+  const i = PES.findIndex(x => x.id === id); if (i >= 0) PES[i] = { ...PES[i], ...r.pesanan };
+  ke(V === 'semak' ? 'semak' : 'pesanan');
+}
+
+/* ---------- Pesanan ---------- */
+async function pesanan() {
+  $('isi').innerHTML = `<div class="tabs">${['BAYARAN_DIHANTAR','DISAHKAN','DIBUNGKUS','MENUNGGU_BAYARAN','DIAMBIL','DITOLAK','BATAL',''].map(s =>
+      `<button class="tab ${FSTAT === s ? 'on' : ''}" onclick="FSTAT='${s}';pesanan()">${s ? LABEL[s] : 'Semua'}</button>`).join('')}</div>
+    <input id="cari" type="search" placeholder="Cari ID / nama / kelas / rujukan bank" onkeydown="if(event.key==='Enter')senarai()">
+    <div id="senarai" style="margin-top:10px"><p class="muted">Memuatkan…</p></div>`;
+  senarai();
+}
+async function senarai() {
+  const r = await gs('adminPesanan', FSTAT, $('cari') ? $('cari').value : '');
+  if (!r.ok) return $('senarai').innerHTML = `<p class="ralat">${esc(r.ralat)}</p>`;
+  ringkasan(r.ringkasan); PES = r.pesanan;
+  $('senarai').innerHTML = PES.map(kadPesanan).join('') || '<div class="kad muted">Tiada pesanan.</div>';
+}
+
+/* ---------- Mesej ---------- */
+async function mesej() {
+  THREAD = null;
+  $('isi').innerHTML = '<p class="muted">Memuatkan…</p>';
+  const r = await gs('adminThreads');
+  if (!r.ok) return $('isi').innerHTML = `<p class="ralat">${esc(r.ralat)}</p>`;
+  bdg('bMesej', r.thread.filter(t => t.perluBalas).length);
+  $('isi').innerHTML = `<h3 style="margin:4px 0 10px">Mesej pelajar</h3>` + (r.thread.map(t => `<div class="kad" style="cursor:pointer" onclick="thread('${esc(t.emel)}')">
+      <div class="row" style="justify-content:space-between"><b>${esc(t.nama || t.emel)}</b>${t.perluBalas ? '<span class="st st-BAYARAN_DIHANTAR">Perlu balas</span>' : ''}</div>
+      <div class="muted">${esc(t.kelas)} · ${tarikh(t.terakhir)}</div><div style="font-size:14px">${esc(t.petikan)}</div></div>`).join('') || '<div class="kad muted">Tiada mesej.</div>')
+    + '<p class="muted">Padam sejarah mesej dilakukan di PC koperasi (tab Mesej).</p>';
+}
+async function thread(emel) {
+  THREAD = emel;
+  const draf = $('balas') ? $('balas').value : '';
+  const r = await gs('adminThread', emel);
+  if (!r.ok) return toast(r.ralat);
+  lukisThread(r, draf);
+}
+function lukisThread(r, draf) {
+  const p = r.pelajar || {};
+  $('isi').innerHTML = `<button class="btn b-k" onclick="mesej()">← Semua mesej</button>
+    <div class="kad" style="margin-top:10px"><b>${esc(p.nama || r.emel)}</b> <span class="muted">${esc(p.kelas || '')}<br>${esc(r.emel)}</span>
+    <div id="chat" style="margin-top:8px">${r.mesej.map(m => `<div class="bub ${m.dari === 'ADMIN' ? 'adm' : 'pel'}"><span class="tx">${esc(m.teks)}</span>
+      ${m.lampiran ? `<div id="lp-${esc(m.id)}"><button class="btn b-k" style="margin-top:6px" onclick="gambar('${esc(m.id)}')">📎 Lihat gambar</button></div>` : ''}
+      <small>${m.dari === 'ADMIN' ? esc(String(m.oleh || '').replace(/^(PC|WEB):/, '')) + ' · ' : ''}${tarikh(m.masa)}${m.dari === 'ADMIN' && m.dibaca ? ' · ✓ dibaca' : ''}</small></div>`).join('')}</div>
+    <textarea id="balas" rows="3" placeholder="Tulis balasan…" style="margin-top:8px"></textarea>
+    <button class="btn b-o" style="width:100%;margin-top:6px" id="btnBalas" onclick="balas()">Hantar balasan</button></div>`;
+  $('balas').value = draf || '';
+}
+async function gambar(id) {
+  const r = await gs('adminLampiran', id);
+  if (!r.ok) return toast(r.ralat);
+  const img = document.createElement('img'); img.src = 'data:' + r.mime + ';base64,' + r.data; img.alt = 'Lampiran';
+  $('lp-' + id).replaceChildren(img);
+}
+async function balas() {
+  const t = $('balas').value.trim(); if (!t) return;
+  $('btnBalas').disabled = true;
+  const r = await gs('adminBalas', THREAD, t);
+  if (!r.ok) { $('btnBalas').disabled = false; return toast(r.ralat); }
+  toast('Balasan dihantar'); lukisThread(r, '');
+}
+
+/* ---------- Stok & hajat ---------- */
+let STOK = [], AMBANG = 2;
+async function stok() {
+  $('isi').innerHTML = '<p class="muted">Memuatkan…</p>';
+  const r = await gs('adminStok');
+  if (!r.ok) return $('isi').innerHTML = `<p class="ralat">${esc(r.ralat)}</p>`;
+  STOK = r.stok; AMBANG = r.ambang;
+  $('isi').innerHTML = `<h3 style="margin:4px 0 4px">Stok</h3><p class="muted">Stok ≤ ${r.ambang} = "Habis Dijual". 🔔 = pelajar menunggu restock (dimaklumkan automatik bila stok ditambah).</p>
+    <label class="row" style="margin-bottom:8px"><input type="checkbox" id="hanya" style="width:auto" checked onchange="lukisStok()"> Habis / ada hajat sahaja</label>
+    <input id="sCari" type="search" placeholder="Cari barang / SKU" oninput="lukisStok()"><div id="stokIsi" style="margin-top:10px"></div>`;
+  lukisStok();
+}
+function lukisStok() {
+  const q = $('sCari').value.toLowerCase(), hanya = $('hanya').checked;
+  const l = STOK.filter(s => (!hanya || s.habis || s.hajat) && (!q || (s.nama + ' ' + s.sku).toLowerCase().includes(q)))
+    .sort((a, b) => b.hajat - a.hajat || a.stok - b.stok);
+  $('stokIsi').innerHTML = l.slice(0, 150).map(s => `<div class="kad ${s.habis ? 'habis' : ''}">
+      <div class="row" style="justify-content:space-between"><b style="font-size:14px">${esc(s.nama)}</b><span class="muted">${esc(s.tingkatan)}</span></div>
+      <div class="row" style="justify-content:space-between"><span>Stok <b>${s.stok}</b>${s.pratempah ? ` · pratempah ${s.pratempah}` : ''}${s.hajat ? ` · 🔔 <b>${s.hajat}</b> menunggu` : ''}</span>
+        <span class="row"><input type="number" inputmode="numeric" id="q-${esc(s.sku)}" placeholder="±" style="width:70px"><button class="btn b-h" onclick="tambahStok('${esc(s.sku)}')">Hantar</button></span></div></div>`).join('')
+    || '<div class="kad muted">Tiada barang habis 👍</div>';
+}
+async function tambahStok(sku) {
+  const q = Number($('q-' + sku).value);
+  if (!q) return toast('Masukkan kuantiti (negatif untuk tolak)');
+  const r = await gs('adminTambahStok', sku, q);
+  if (!r.ok) return toast(r.ralat);
+  toast(`${sku}: stok kini ${r.stok}`);
+  const s = STOK.find(x => x.sku === sku); s.stok = r.stok; s.habis = r.stok <= AMBANG; lukisStok();
+}
+
+setInterval(() => { if (V === 'mesej' && THREAD && !($('balas') && $('balas').value)) thread(THREAD); }, 30000);
+mula();
+</script>
+</body>
+</html>

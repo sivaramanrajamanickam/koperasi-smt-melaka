@@ -76,6 +76,7 @@ const TETAPAN_ASAS = [
   ['DUITNOW_PAYLOAD', '', 'Teks penuh QR DuitNow statik koperasi (bermula 0002...)'],
   ['DUITNOW_MOD', 'STATIK', 'STATIK | DINAMIK_UJIKAJI (QR dengan jumlah terisi sendiri — uji dengan QR koperasi dahulu)'],
   ['WAJIB_BERDAFTAR', 'TIDAK', 'YA = hanya pelajar yang disahkan dari PC koperasi boleh membeli'],
+  ['ADMIN_EMEL', '', 'Emel DELIMa admin untuk portal admin mudah alih (<URL>?admin=1), dipisah koma. Pemilik skrip sentiasa dibenarkan'],
   ['HAJAT_EMEL', 'YA', 'YA = emel pelajar bila barang dalam senarai hajat ada stok semula'],
   ['PORTAL_URL', '', 'Pautan portal pelajar dalam emel hajat (kosong = URL web app ini)'],
   ['LOGIN_KATA_LALUAN', 'TIDAK', 'YA = pelajar boleh log masuk dengan nama pengguna & kata laluan yang dicipta admin di PC (perlu deployment kedua). Lihat panduan.'],
@@ -151,7 +152,13 @@ function setup_() {
 /* =====================================================================
  * PORTAL PELAJAR
  * ===================================================================== */
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.admin) {
+    return HtmlService.createTemplateFromFile('Admin').evaluate()
+      .setTitle('Admin ' + (tetapan_('NAMA_PENDEK') || tetapan_('NAMA_KOPERASI')))
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   return HtmlService.createTemplateFromFile('Pelajar').evaluate()
     .setTitle(tetapan_('NAMA_KOPERASI') + ' — Portal Pelajar')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
@@ -555,6 +562,153 @@ function padamMesej_(emels) {
 }
 
 /* =====================================================================
+ * PORTAL ADMIN MUDAH ALIH (<URL web app>?admin=1)
+ *  Hanya untuk emel DELIMa dalam ADMIN_EMEL (dan pemilik skrip). Log masuk kata laluan pelajar TIDAK diterima.
+ *  Data yang dipaparkan hanya yang sudah ada dalam Google Sheet — No. KP & pangkalan data pelajar kekal di PC.
+ *  Semua perubahan direkod sebagai "WEB:<emel>" dan disegerak ke PC seperti biasa.
+ * ===================================================================== */
+function adminEmel_() {
+  let a = '', p = '';
+  try { a = String(Session.getActiveUser().getEmail() || '').toLowerCase(); p = String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (e) {}
+  const senarai = String(tetapan_('ADMIN_EMEL') || '').toLowerCase().split(/[,\s;]+/).filter(String);
+  if (!a || (a !== p && senarai.indexOf(a) < 0)) throw new RalatPengguna('Akses admin tidak dibenarkan untuk akaun ini. Minta pemilik sistem tambah emel anda dalam ADMIN_EMEL (tab Tetapan).');
+  return a;
+}
+
+function adminRingkasan_() {
+  const P = bacaPesanan_(), c = function (s) { return P.filter(function (o) { return o.Status === s; }).length; };
+  const sh = sheet_(SH.MESEJ), M = sh ? bacaJadual_(sh) : [], akhir = {};
+  M.forEach(function (m) { akhir[m.Emel] = m; });
+  const hj = sheet_(SH.HAJAT) ? bacaJadual_(sheet_(SH.HAJAT)).filter(function (h) { return h.Status === HJ.TUNGGU; }) : [];
+  return {
+    semak: c(ST.HANTAR), bungkus: c(ST.SAH), ambil: c(ST.BUNGKUS), tunggu: c(ST.TUNGGU),
+    jualan: P.filter(function (o) { return [ST.SAH, ST.BUNGKUS, ST.AMBIL].indexOf(o.Status) >= 0; }).reduce(function (a, o) { return a + Number(o.Jumlah); }, 0),
+    mesej: Object.keys(akhir).filter(function (e) { return akhir[e].Dari === 'PELAJAR'; }).length,
+    alert: bacaJadual_(sheet_(SH.ALERT)).filter(function (a) { return a.Status === 'BARU'; }).length, hajat: hj.length,
+  };
+}
+
+function adminMuat() {
+  return bungkus_(function () {
+    const a = adminEmel_();
+    return { admin: a, nama: tetapan_('NAMA_PENDEK') || tetapan_('NAMA_KOPERASI'), bank: tetapan_('BANK_NAMA'), ringkasan: adminRingkasan_() };
+  });
+}
+
+function adminPesanan(status, cari) {
+  return bungkus_(function () {
+    adminEmel_();
+    const q = String(cari || '').toLowerCase().trim();
+    const senarai = bacaPesanan_().filter(function (o) {
+      return (!status || o.Status === status) &&
+        (!q || [o.ID, o.NamaPelajar, o.Emel, o.Kelas, o.RujukanBank].join(' ').toLowerCase().indexOf(q) >= 0);
+    }).reverse().slice(0, 200).map(function (o) { const x = awamPesanan_(o); x.resit = !!o.ResitFail; x.oleh = o.DikemaskiniOleh; return x; });
+    return { pesanan: senarai, ringkasan: adminRingkasan_() };
+  });
+}
+
+function adminSlip(id) {
+  return bungkus_(function () {
+    adminEmel_();
+    const o = satuPesanan_(String(id));
+    if (!o || !o.ResitFail) throw new RalatPengguna('Tiada slip untuk pesanan ini.');
+    const it = folder_('masuk').getFilesByName(o.ResitFail);
+    if (!it.hasNext()) throw new RalatPengguna('Fail slip tidak dijumpai dalam Drive.');
+    const b = it.next().getBlob();
+    return { mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()), nama: o.ResitFail };
+  });
+}
+
+function adminStatus(id, status, catatan) {
+  return bungkus_(function () {
+    const a = adminEmel_();
+    return denganKunci_(function () {
+      tukarStatus_(String(id), String(status), 'WEB:' + a, catatan === undefined ? null : catatan);
+      const o = awamPesanan_(satuPesanan_(String(id)));
+      return { pesanan: o, ringkasan: adminRingkasan_() };
+    });
+  });
+}
+
+function adminStok() {
+  return bungkus_(function () {
+    adminEmel_();
+    const ambang = ambang_(), hj = {};
+    if (sheet_(SH.HAJAT)) bacaJadual_(sheet_(SH.HAJAT)).forEach(function (h) { if (h.Status === HJ.TUNGGU) hj[h.SKU] = (hj[h.SKU] || 0) + 1; });
+    const stok = bacaStok_().filter(function (s) { return s.Aktif === 'YA' && s.JejakStok === 'YA'; }).map(function (s) {
+      return { sku: s.SKU, nama: namaVarian_(s), tingkatan: s.Tingkatan, stok: s.Stok, pratempah: s.Pratempah, habis: s.Stok <= ambang, hajat: hj[s.SKU] || 0 };
+    });
+    return { ambang: ambang, stok: stok };
+  });
+}
+
+function adminTambahStok(sku, delta) {
+  return bungkus_(function () {
+    const a = adminEmel_();
+    const d = Math.floor(Number(delta));
+    if (!d || Math.abs(d) > 5000) throw new RalatPengguna('Kuantiti tidak sah.');
+    return denganKunci_(function () {
+      const s = bacaStok_().filter(function (x) { return x.SKU === String(sku); })[0];
+      if (!s) throw new RalatPengguna('SKU tidak dijumpai.');
+      if (s.Stok + d < 0) throw new RalatPengguna('Stok tidak boleh negatif.');
+      ubahStok_(s, d, d > 0 ? 'Restock (telefon)' : 'Pelarasan (telefon)', 'WEB:' + a);
+      tandaStokBerubah_();
+      return { sku: s.SKU, stok: s.Stok };
+    });
+  });
+}
+
+function adminThreads() {
+  return bungkus_(function () {
+    adminEmel_();
+    const sh = sheet_(SH.MESEJ), t = {};
+    (sh ? bacaJadual_(sh) : []).forEach(function (m) {
+      const x = t[m.Emel] = t[m.Emel] || { emel: m.Emel, bil: 0 };
+      x.bil++; x.terakhir = iso_(m.Masa); x.petikan = String(m.Teks || (m.Lampiran ? '📎 gambar' : '')).slice(0, 80); x.perluBalas = m.Dari === 'PELAJAR';
+    });
+    const nama = {};
+    bacaJadual_(sheet_(SH.PELAJAR)).forEach(function (p) { nama[String(p.Emel).toLowerCase()] = { nama: p.Nama, kelas: p.Kelas }; });
+    return { thread: Object.keys(t).map(function (e) { const x = t[e]; x.nama = (nama[e] || {}).nama || ''; x.kelas = (nama[e] || {}).kelas || ''; return x; })
+      .sort(function (a, b) { return (b.perluBalas - a.perluBalas) || (a.terakhir < b.terakhir ? 1 : -1); }) };
+  });
+}
+
+function adminThread(emel) {
+  return bungkus_(function () {
+    adminEmel_();
+    const e = String(emel || '').toLowerCase(), sh = sheet_(SH.MESEJ);
+    return { emel: e, pelajar: profil_(e), mesej: (sh ? bacaJadual_(sh) : []).filter(function (m) { return m.Emel === e; }).map(function (m) {
+      return { id: m.ID, masa: iso_(m.Masa), dari: m.Dari, oleh: m.Oleh, teks: m.Teks, lampiran: !!m.Lampiran, dibaca: !!m.Dibaca };
+    }) };
+  });
+}
+
+function adminBalas(emel, teks) {
+  return bungkus_(function () {
+    const a = adminEmel_();
+    const e = String(emel || '').toLowerCase(), t = String(teks || '').trim().slice(0, 3000);
+    if (!e || !t) throw new RalatPengguna('Tulis balasan.');
+    return denganKunci_(function () {
+      jalankanArahan_({ jenis: 'MESEJ', emel: e, teks: t, web: a });
+      return adminThread(e);
+    });
+  });
+}
+
+function adminLampiran(id) {
+  return bungkus_(function () {
+    adminEmel_();
+    const sh = sheet_(SH.MESEJ);
+    const m = sh ? bacaJadual_(sh).filter(function (x) { return x.ID === String(id); })[0] : null;
+    if (!m || !m.Lampiran) throw new RalatPengguna('Lampiran tidak dijumpai.');
+    const it = folder_('masuk').getFilesByName(m.Lampiran);
+    if (!it.hasNext()) throw new RalatPengguna('Lampiran tidak dijumpai.');
+    const b = it.next().getBlob();
+    return { mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
+  });
+}
+
+/* =====================================================================
  * GRADUASI / PADAM PELAJAR (arahan PADAM_PELAJAR dari PC — PC membuat arkib dahulu)
  *  Memadam profil, pesanan, slip, hajat, mesej (+gambar) dan akaun log masuk pelajar dari Sheet & Drive.
  *  Pelajar yang masih ada pesanan aktif (belum diambil / dibatalkan) DILANGKAU supaya stok tidak tersilap.
@@ -782,7 +936,7 @@ function prosesSync_() {
 }
 
 function jalankanArahan_(c) {
-  const oleh = 'PC:' + String(c.oleh || 'admin').slice(0, 40);
+  const oleh = c.web ? 'WEB:' + String(c.web).slice(0, 60) : 'PC:' + String(c.oleh || 'admin').slice(0, 40);
   switch (c.jenis) {
     case 'STATUS':
       tukarStatus_(c.pesanan, c.status, oleh, c.catatan);

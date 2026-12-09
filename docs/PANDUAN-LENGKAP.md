@@ -7,7 +7,7 @@ Ikut bahagian **A → B → C** mengikut urutan. Anggaran masa: 1–1.5 jam. Lak
 
 | Folder | Isi | Digunakan di |
 | --- | --- | --- |
-| `01-Google-Apps-Script` | `Code.gs`, `Sekolah.gs`, `Seed.gs` (stok sebenar 2025), `Pelajar.html`, `QRLib.html` | Bahagian A |
+| `01-Google-Apps-Script` | `Code.gs`, `Sekolah.gs`, `Seed.gs` (stok sebenar 2025), `Pelajar.html`, `QRLib.html`, `Admin.html` | Bahagian A |
 | `02-PC-Koperasi\pc-koperasi` | Portal admin PC (pakej sudah lengkap — tidak perlu internet untuk pasang) | Bahagian B |
 | `03-Panduan` | Panduan penuh, pilihan hosting, demo bergambar | Rujukan |
 | `04-Templat` | Templat katalog kosong (sekolah lain), contoh CSV senarai pelajar | Sekolah lain / Bahagian B |
@@ -28,12 +28,13 @@ Ikut bahagian **A → B → C** mengikut urutan. Anggaran masa: 1–1.5 jam. Lak
 1. Log masuk Google dengan akaun DELIMa pemilik. Buka [sheets.new](https://sheets.new) → namakan **Koperasi SMT Melaka**.
 2. *(Pilihan, disyorkan)* Jika sekolah ada **Shared Drive** koperasi: cipta folder di dalamnya, salin ID folder (teks selepas `/folders/` dalam URL). Pindahkan Sheet ke Shared Drive itu.
 3. Dalam Sheet: **Extensions → Apps Script**. Namakan projek **Koperasi SMT Melaka**.
-4. Cipta 5 fail dan salin isi dari `01-Google-Apps-Script` (buka fail dengan Notepad → Ctrl+A → Ctrl+C):
+4. Cipta 6 fail dan salin isi dari `01-Google-Apps-Script` (buka fail dengan Notepad → Ctrl+A → Ctrl+C):
     - `Code.gs` — ganti isi fail sedia ada
     - `Sekolah.gs` — **+ → Script**. Semak nama, bank, sesi. Jika guna Shared Drive, tampal ID folder ke `FOLDER_INDUK_ID`.
     - `Seed.gs` — **+ → Script** (katalog + stok sebenar 2025)
     - `Pelajar` — **+ → HTML** (tulis nama tanpa `.html`)
     - `QRLib` — **+ → HTML** (tulis nama tanpa `.html`)
+    - `Admin` — **+ → HTML** (tulis nama tanpa `.html`; portal admin telefon, Bahagian H)
 5. **Save** (ikon disket). Pilih fungsi **`setup`** di bar atas → **Run**.
 6. Benarkan akses: **Review permissions** → pilih akaun → jika keluar "Google hasn't verified this app": **Advanced → Go to Koperasi SMT Melaka** → **Allow**. (Biasa untuk skrip sendiri. Kebenaran "Send email as you" diperlukan untuk emel notifikasi hajat.)
 7. Log "Setup selesai" → semak: Sheet ada tab **Stok, Pesanan, Pelajar, LogStok, Alert, Tetapan, Hajat, Akaun, Mesej**; Google Drive ada folder **Koperasi-Sync** (dengan `masuk`, `keluar`, `hasil`).
@@ -159,6 +160,28 @@ Untuk pelajar tamat sekolah, berpindah, atau permintaan padam data. PC koperasi 
 4. Setiap graduasi direkod dalam **Log audit** (Admin & Backup → Eksport → Log audit).
 
 Simpan folder arkib di tempat selamat (ia mengandungi No. KP) dan padam apabila tempoh simpanan rekod kewangan sekolah tamat.
+
+## Bahagian H — Portal admin telefon
+
+Untuk guru menyemak slip dan membalas mesej dari telefon tanpa PC. Portal ini berada dalam web app Google yang sama, jadi tiada pemasangan baharu.
+
+1. Sheet → tab **Tetapan** → `ADMIN_EMEL`: tulis emel DELIMa guru admin, dipisah koma (contoh `guru1@moe-dl.edu.my, guru2@moe-dl.edu.my`). Pemilik Sheet sentiasa dibenarkan. (Atau isi `ADMIN_EMEL` dalam `Sekolah.gs` sebelum `setup`.)
+2. Buka URL portal pelajar (deployment DELIMa, berakhir `/exec`) dan tambah **`?admin=1`** di hujung, contoh `https://script.google.com/macros/s/…/exec?admin=1`.
+3. Pada telefon: menu pelayar → **Add to Home screen** supaya ia dibuka seperti aplikasi.
+
+Boleh dibuat dari telefon:
+- **Semak**: lihat slip (gambar/PDF), no. rujukan bank & jumlah → **Sahkan bayaran** atau **Tolak** (dengan sebab).
+- **Pesanan**: cari & tapis ikut status, tukar status (Dibungkus → Sedia diambil → Diambil, Batal).
+- **Mesej**: baca dan balas mesej pelajar.
+- **Stok**: lihat baki, alert & bilangan hajat, tambah/tolak stok.
+
+Kekal di PC sahaja (sengaja, untuk keselamatan): No. KP & pangkalan data pelajar penuh, eksport, backup, akaun kata laluan, graduasi dan padam mesej.
+
+Keselamatan:
+- Hanya emel dalam `ADMIN_EMEL` (atau pemilik) boleh buka; orang lain melihat "Akses ditolak".
+- Berfungsi hanya melalui deployment **DELIMa**. Log masuk kata laluan pelajar tidak pernah diberi akses admin.
+- Setiap perubahan direkod sebagai `WEB:emel guru` dan sampai ke PC dalam ±1 minit.
+- Buang emel dari `ADMIN_EMEL` apabila guru bertukar.
 
 ## Di mana data disimpan
 

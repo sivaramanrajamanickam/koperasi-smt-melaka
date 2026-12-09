@@ -43,24 +43,26 @@ Sistem jualan keperluan sekolah & asrama untuk Koperasi SMT Melaka (Sesi 2026).
 - **Sejarah penuh**: semua pesanan termasuk yang ditolak/batal (dengan sebab), dan senarai hajat.
 - **Mesej**: satu thread pelajar ↔ koperasi (teks + gambar); admin balas dan boleh padam sejarah seorang pelajar atau semua.
 - **Graduasi / padam pelajar** (portal admin): pilih kelas/tingkatan/pelajar → arkib di PC dahulu → padam profil, pesanan, slip, hajat, mesej & akaun dari Google dan PC; dilog dalam audit.
+- **Portal admin telefon** (`<URL portal>?admin=1`, hanya emel dalam `ADMIN_EMEL`): semak slip & sahkan/tolak, tukar status pesanan, balas mesej, tambah stok. No. KP, eksport & backup kekal di PC.
 - **Log masuk kata laluan (pilihan, mati secara lalai)**: akaun dicipta admin sahaja, dipautkan kepada emel MOE; hash PBKDF2-SHA256, had cubaan, sesi 6 jam. Perlu deployment kedua "Anyone" — lihat `docs/PANDUAN-LENGKAP.md` Bahagian F3.
 
 ## Kandungan repo
 
 | Folder | Isi |
 |---|---|
-| `apps-script/` | `Code.gs` (backend), `Sekolah.gs` (**tetapan sekolah — satu-satunya fail untuk diubah oleh sekolah lain**), `Pelajar.html` (portal pelajar), `Seed.gs` (katalog contoh SMT Melaka, 157 SKU), `QRLib.html` (penjana QR, MIT) |
+| `apps-script/` | `Code.gs` (backend), `Sekolah.gs` (**tetapan sekolah — satu-satunya fail untuk diubah oleh sekolah lain**), `Pelajar.html` (portal pelajar), `Seed.gs` (katalog contoh SMT Melaka, 157 SKU), `QRLib.html` (penjana QR, MIT), `Admin.html` (portal admin telefon) |
 | `templat/` | Katalog kosong untuk sekolah baharu: `katalog-templat.csv`, `PANDUAN-KATALOG.md`, `Seed-kosong.gs` |
 | `pc-koperasi/` | Portal admin PC (Node.js 22+, SQLite terbina dalam). `npm start` untuk sebenar, `npm run demo` untuk demo, `npm test` untuk ujian. Pemasangan Windows: klik `pasang-windows.bat`. |
 | `docs/` | [Panduan lengkap](docs/PANDUAN-LENGKAP.md), [Panduan pasang ringkas](docs/PANDUAN-PASANG.md), [Hosting portal pelajar](docs/HOSTING.md), [Demo langkah demi langkah](docs/DEMO.md), gambar skrin, contoh CSV pelajar |
 
 ## Demo dalam talian (tanpa pasang apa-apa)
 
-Buka dalam pelayar. Data rekaan sahaja, disimpan dalam pelayar anda, dan dikongsi antara tiga tab:
+Buka dalam pelayar. Data rekaan sahaja, disimpan dalam pelayar anda, dan dikongsi antara semua tab:
 
 - Halaman utama: https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/
 - Portal pelajar: https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/student.html
 - Portal admin (log masuk `demo` / `demo1234`): https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/admin.html
+- Portal admin telefon: https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/admin-telefon.html
 - Google Sheet (paparan): https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/sheet.html
 
 Demo ini menjalankan kod `apps-script/Code.gs` yang sebenar dalam pelayar (folder `demo-web/`), dan dibina semula setiap kali `main` dikemas kini.

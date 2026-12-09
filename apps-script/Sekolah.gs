@@ -20,4 +20,7 @@ const KONFIG_SEKOLAH = {
   // Kosong = folder Koperasi-Sync dicipta dalam My Drive pemilik.
   // Atau tampal ID folder dalam Shared Drive sekolah (bahagian akhir URL folder) supaya data tidak terikat pada seorang guru.
   FOLDER_INDUK_ID: '',
+  // Emel DELIMa guru/admin yang boleh buka PORTAL ADMIN MUDAH ALIH (<URL portal>?admin=1). Dipisah koma.
+  // Pemilik skrip sentiasa dibenarkan. Contoh: 'cikgu.a@moe-dl.edu.my, cikgu.b@moe-dl.edu.my'
+  ADMIN_EMEL: '',
 };

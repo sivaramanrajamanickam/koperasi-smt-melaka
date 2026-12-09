@@ -211,3 +211,41 @@ test('fungsi pentadbir tidak boleh dipanggil oleh pelajar / pelawat melalui goog
   assert.doesNotThrow(() => c.prosesSync());
   g.setUser(ALI);
 });
+
+test('portal admin telefon: hanya ADMIN_EMEL / pemilik; sahkan, balas, stok', () => {
+  g.setUser(ALI);
+  assert.match(c.adminMuat().ralat, /Akses admin tidak dibenarkan/);
+  g.setUser('');
+  const tok = c.logMasuk('abu1234', 'Abu12345').token;
+  assert.equal(c.adminMuat(tok).ok, false); // akaun kata laluan pelajar tidak boleh jadi admin
+  tetap('ADMIN_EMEL', 'cikgu@moe-dl.edu.my, lain@moe-dl.edu.my');
+  g.setUser('cikgu@moe-dl.edu.my');
+  const m = c.adminMuat();
+  assert.ok(m.ok, m.ralat);
+  g.setUser(ALI);
+  const o = c.buatPesanan({ penjaga: 'Abu', telefon: '012-3456789', item: [{ sku: 'T4-A2', qty: 1 }] }).pesanan;
+  assert.ok(c.hantarBukti(o.id, { rujukan: 'FPX999', masa: '', data: Buffer.from('89504e470d0a1a0a0000', 'hex').toString('base64') }).ok);
+  assert.ok(c.hantarMesej({ teks: 'Tolong semak' }).ok);
+  g.setUser('cikgu@moe-dl.edu.my');
+  const p = c.adminPesanan('BAYARAN_DIHANTAR', '');
+  assert.ok(p.pesanan.some(x => x.id === o.id && x.resit));
+  assert.ok(!JSON.stringify(p).includes('no_kp'));
+  assert.ok(c.adminSlip(o.id).data);
+  const s = c.adminStatus(o.id, 'DISAHKAN');
+  assert.ok(s.ok, s.ralat);
+  assert.equal(s.pesanan.status, 'DISAHKAN');
+  assert.equal(g.sheets.Pesanan.rows.find(r => r[0] === o.id)[17], 'WEB:cikgu@moe-dl.edu.my');
+  assert.equal(c.adminStatus(o.id, 'BATAL').ok, false); // peralihan tidak sah
+  const t = c.adminThreads().thread.find(x => x.emel === ALI);
+  assert.ok(t.perluBalas);
+  const b = c.adminBalas(ALI, 'Sudah disahkan');
+  assert.ok(b.ok, b.ralat);
+  assert.equal(b.mesej.at(-1).oleh, 'WEB:cikgu@moe-dl.edu.my');
+  const st = c.adminStok();
+  assert.ok(st.stok.length > 10);
+  const sku = st.stok.find(x => x.stok > 5).sku;
+  const r = c.adminTambahStok(sku, 3);
+  assert.ok(r.ok, r.ralat);
+  assert.equal(c.adminTambahStok(sku, -99999).ok, false);
+  g.setUser(ALI);
+});

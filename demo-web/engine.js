@@ -154,7 +154,8 @@
   const EKSPORT = ['setup_', 'prosesSync_', 'muatAwal', 'muatKatalog', 'simpanProfil', 'buatPesanan', 'pesananSaya', 'bukaPesanan', 'hantarBukti',
     'batalPesanan', 'prosesSync', 'jalankanArahan_', 'bacaPesanan_', 'bacaStok_', 'bacaJadual_', 'tetapan_', 'bina_', 'crc16_', 'tlv_',
     'qrDenganJumlah_', 'denganKunci_', 'sheet_', 'infoSekolah_', 'tambahHajat', 'buangHajat', 'mesejSaya', 'hantarMesej', 'lampiranMesej',
-    'logMasuk', 'logKeluar', 'pbkdf2_'];
+    'logMasuk', 'logKeluar', 'pbkdf2_', 'adminMuat', 'adminPesanan', 'adminSlip', 'adminStatus', 'adminStok', 'adminTambahStok',
+    'adminThreads', 'adminThread', 'adminBalas', 'adminLampiran'];
   let G = null;
   async function init() {
     if (G) return G;
@@ -268,6 +269,7 @@
     as('siti.demo@moe-dl.edu.my', () => G.hantarMesej({ teks: 'Saya sudah bayar tapi status masih menunggu semakan. Boleh semak?' }));
     // Log masuk kata laluan (pilihan) diaktifkan dalam demo
     t.find(r => r[0] === 'LOGIN_KATA_LALUAN')[1] = 'YA';
+    t.find(r => r[0] === 'ADMIN_EMEL')[1] = 'cikgu.demo@moe-dl.edu.my';
     arahan({ jenis: 'AKAUN', senarai: [akaunHash('ali.demo@moe-dl.edu.my', 'ali.demo', 'Demo1234')] }, 'demo');
     S.pc.pelajar.find(p => p.emel === 'ali.demo@moe-dl.edu.my').pengguna = 'ali.demo';
     S.pc.pelajar.find(p => p.emel === 'ali.demo@moe-dl.edu.my').akaun_aktif = 1;

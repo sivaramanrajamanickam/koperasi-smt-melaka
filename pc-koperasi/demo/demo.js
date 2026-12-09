@@ -140,6 +140,7 @@ function senario() {
   sebagai('siti.demo@moe-dl.edu.my', c => pastikan(c.hantarMesej({ teks: 'Saya sudah bayar tapi status masih menunggu semakan. Boleh semak?' })));
   // Log masuk kata laluan (pilihan) diaktifkan dalam demo; akaun dicipta seperti butang "Akaun" di portal admin
   gas.sheets.Tetapan.rows.find(r => r[0] === 'LOGIN_KATA_LALUAN')[1] = 'YA';
+  gas.sheets.Tetapan.rows.find(r => r[0] === 'ADMIN_EMEL')[1] = 'cikgu.demo@moe-dl.edu.my';
   sync.hantarAkaun('demo', [{ emel: 'ali.demo@moe-dl.edu.my', pengguna: 'ali.demo', ...akaun.hash('Demo1234') }]);
   db.prepare("UPDATE pelajar SET pengguna = 'ali.demo', akaun_aktif = 1 WHERE emel = 'ali.demo@moe-dl.edu.my'").run();
   gas.ctx.prosesSync_();
@@ -177,7 +178,14 @@ function bannerDemo(emel) {
   <a href="http://localhost:${process.env.ADMIN_PORT}" target="_blank" style="color:#fdba74">Buka portal admin →</a></div>`;
 }
 
+// Portal admin telefon (sebenar: <URL web app>?admin=1)
+app.get('/admin', (req, res) => {
+  res.append('Set-Cookie', 'demo_admin=1; Path=/');
+  res.type('html').send(fs.readFileSync(path.join(GAS_DIR, 'Admin.html'), 'utf8').replace('<head>', '<head>' + SHIM));
+});
+
 app.get('/', (req, res) => {
+  res.append('Set-Cookie', 'demo_admin=0; Path=/');
   const emel = kuki(req) || AKAUN_DEMO[0].emel;
   if (!kuki(req)) res.append('Set-Cookie', `demo_user=${encodeURIComponent(emel)}; Path=/`);
   let html = fs.readFileSync(path.join(GAS_DIR, 'Pelajar.html'), 'utf8');
@@ -187,10 +195,12 @@ app.get('/', (req, res) => {
 });
 
 const DIBENAR = ['muatAwal', 'muatKatalog', 'simpanProfil', 'buatPesanan', 'pesananSaya', 'bukaPesanan', 'hantarBukti', 'batalPesanan',
-  'tambahHajat', 'buangHajat', 'mesejSaya', 'hantarMesej', 'lampiranMesej', 'logMasuk', 'logKeluar'];
+  'tambahHajat', 'buangHajat', 'mesejSaya', 'hantarMesej', 'lampiranMesej', 'logMasuk', 'logKeluar',
+  'adminMuat', 'adminPesanan', 'adminSlip', 'adminStatus', 'adminStok', 'adminTambahStok', 'adminThreads', 'adminThread', 'adminBalas', 'adminLampiran'];
 app.post('/gs/:fn', (req, res) => {
   if (!DIBENAR.includes(req.params.fn)) return res.status(404).json({ ok: false, ralat: 'Fungsi tidak wujud' });
-  const u = kuki(req) === '-' ? '' : kuki(req) || AKAUN_DEMO[0].emel; // '-' = tiada sesi DELIMa
+  const admin = /demo_admin=1/.test(req.headers.cookie || '') && req.params.fn.startsWith('admin');
+  const u = admin ? 'cikgu.demo@moe-dl.edu.my' : kuki(req) === '-' ? '' : kuki(req) || AKAUN_DEMO[0].emel; // '-' = tiada sesi DELIMa
   try { res.json(sebagai(u, c => c[req.params.fn](...(req.body || [])))); }
   catch (e) { console.error(e); res.json({ ok: false, ralat: String(e.message) }); }
 });
@@ -220,6 +230,7 @@ app.listen(STUDENT_PORT, '127.0.0.1', () => {
 ==========================================================
   Portal pelajar : http://localhost:${STUDENT_PORT}
   Google Sheet   : http://localhost:${STUDENT_PORT}/sheet
+  Admin telefon  : http://localhost:${STUDENT_PORT}/admin
   Portal admin   : http://localhost:${process.env.ADMIN_PORT}   (demo / demo1234)
 
   "Pencetus" Apps Script berjalan setiap 5 saat (sebenar: setiap minit).
