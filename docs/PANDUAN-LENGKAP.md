@@ -13,6 +13,7 @@ Ikut bahagian **A → B → C** mengikut urutan. Anggaran masa: 1–1.5 jam. Lak
 | `04-Templat` | Templat katalog kosong (sekolah lain), contoh CSV senarai pelajar | Sekolah lain / Bahagian B |
 | `05-Data-Stok-2025` | STOK 2026.xlsx yang ditukar ke CSV + padanan dengan katalog | Rujukan Cikgu |
 | `06-Muat-Turun.txt` | Pautan Node.js & Google Drive for Desktop | Bahagian B |
+| `Koperasi-Sistem-dengan-pakej-offline.zip` | Salinan penuh folder ini **berserta pakej Node** (`node_modules`) — hanya untuk PC tanpa internet | Bahagian B (pilihan) |
 
 ## Gambaran sistem
 
@@ -61,6 +62,17 @@ Kemas kini kod kemudian: tampal kod baharu → **Deploy → Manage deployments �
 7. Tab **Segerak & QR** → mesti "● Disegerak" dengan masa terkini. Tab **Stok** → item dari Google Sheet kelihatan.
 8. Tab **Pelajar → Import CSV** → senarai pelajar (format: `04-Templat\senarai-pelajar-contoh.csv`).
 9. Settings → Power → **Sleep: Never** semasa musim pendaftaran. Selepas ini, mulakan portal dengan **`mula-koperasi.bat`** jika perlu.
+
+### Pilihan: pasang tanpa internet (zip offline)
+
+Biasanya **tidak perlu** — PC koperasi ada internet, jadi `pasang-windows.bat` memuat turun pakej sendiri (±1 minit).
+Gunakan zip offline hanya jika PC tiada internet semasa memasang:
+
+1. Pada pendrive, klik kanan **`Koperasi-Sistem-dengan-pakej-offline.zip`** → **Extract All…** → pilih `C:\Koperasi` → **Extract**.
+2. Buka `C:\Koperasi\Koperasi-Sistem\02-PC-Koperasi\` → salin folder **`pc-koperasi`** (yang ini ada subfolder `node_modules`) ke `C:\Koperasi\pc-koperasi`.
+3. Teruskan dari langkah 5 di atas (`pasang-windows.bat`). Ia akan memaparkan "Pakej sudah ada - tidak perlu internet" dan terus ke tetapan.
+
+Nota: Node.js dan Google Drive for Desktop tetap perlu dipasang dahulu (muat turun installer di PC lain jika perlu), dan Google Drive memerlukan internet untuk segerak semasa sistem digunakan.
 
 ## Bahagian C — Ujian akhir (seminggu sebelum pendaftaran)
 
