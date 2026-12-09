@@ -1,0 +1,128 @@
+# Sistem Koperasi Sekolah — Pakej Pasang (SMT Melaka)
+
+Folder ini mengandungi **semua** yang diperlukan: kod portal pelajar (Google), portal admin PC, panduan, templat dan data stok 2025.
+Ikut bahagian **A → B → C** mengikut urutan. Anggaran masa: 1–1.5 jam. Lakukan sekurang-kurangnya **2 minggu sebelum pendaftaran**.
+
+## Isi folder
+
+| Folder | Isi | Digunakan di |
+| --- | --- | --- |
+| `01-Google-Apps-Script` | `Code.gs`, `Sekolah.gs`, `Seed.gs` (stok sebenar 2025), `Pelajar.html`, `QRLib.html` | Bahagian A |
+| `02-PC-Koperasi\pc-koperasi` | Portal admin PC (pakej sudah lengkap — tidak perlu internet untuk pasang) | Bahagian B |
+| `03-Panduan` | Panduan penuh, pilihan hosting, demo bergambar | Rujukan |
+| `04-Templat` | Templat katalog kosong (sekolah lain), contoh CSV senarai pelajar | Sekolah lain / Bahagian B |
+| `05-Data-Stok-2025` | STOK 2026.xlsx yang ditukar ke CSV + padanan dengan katalog | Rujukan Cikgu |
+| `06-Muat-Turun.txt` | Pautan Node.js & Google Drive for Desktop | Bahagian B |
+
+## Gambaran sistem
+
+- **Portal pelajar** = Google Apps Script Web App, dihoskan oleh Google (percuma, 24 jam, log masuk DELIMa). Tiada Cloudflare atau pelayan diperlukan — lihat `03-Panduan\HOSTING-PORTAL-PELAJAR.md`.
+- **Google Sheet** = stok, pesanan, tetapan. Guru boleh ubah stok & harga terus di sini.
+- **PC koperasi** = portal admin (semak slip, bungkus, cetak, data pelajar & no. KP). Berhubung dengan Google melalui folder Drive **Koperasi-Sync**.
+- Semua bahagian Google dalam **satu akaun DELIMa pemilik** (guru pengurus), atau dalam Shared Drive sekolah (lebih baik untuk serah tugas — lihat Bahagian E).
+
+## Bahagian A — Google Sheet, Drive & portal pelajar (±30 minit, mana-mana komputer)
+
+1. Log masuk Google dengan akaun DELIMa pemilik. Buka [sheets.new](https://sheets.new) → namakan **Koperasi SMT Melaka**.
+2. *(Pilihan, disyorkan)* Jika sekolah ada **Shared Drive** koperasi: cipta folder di dalamnya, salin ID folder (teks selepas `/folders/` dalam URL). Pindahkan Sheet ke Shared Drive itu.
+3. Dalam Sheet: **Extensions → Apps Script**. Namakan projek **Koperasi SMT Melaka**.
+4. Cipta 5 fail dan salin isi dari `01-Google-Apps-Script` (buka fail dengan Notepad → Ctrl+A → Ctrl+C):
+    - `Code.gs` — ganti isi fail sedia ada
+    - `Sekolah.gs` — **+ → Script**. Semak nama, bank, sesi. Jika guna Shared Drive, tampal ID folder ke `FOLDER_INDUK_ID`.
+    - `Seed.gs` — **+ → Script** (katalog + stok sebenar 2025)
+    - `Pelajar` — **+ → HTML** (tulis nama tanpa `.html`)
+    - `QRLib` — **+ → HTML** (tulis nama tanpa `.html`)
+5. **Save** (ikon disket). Pilih fungsi **`setup`** di bar atas → **Run**.
+6. Benarkan akses: **Review permissions** → pilih akaun → jika keluar "Google hasn't verified this app": **Advanced → Go to Koperasi SMT Melaka** → **Allow**. (Biasa untuk skrip sendiri.)
+7. Log "Setup selesai" → semak: Sheet ada tab **Stok, Pesanan, Pelajar, LogStok, Alert, Tetapan**; Google Drive ada folder **Koperasi-Sync** (dengan `masuk`, `keluar`, `hasil`).
+8. Tab **Tetapan**: semak `BANK_AKAUN`, `BANK_PEMILIK`, `SESI`, `AMBANG_HABIS` (2), `TEMPOH_TEMPAHAN_JAM` (24/72). `DUITNOW_PAYLOAD` = teks QR koperasi; `DUITNOW_MOD` = `STATIK` sehingga ujian RM1.00 berjaya. **Jangan ubah** `FOLDER_SYNC` / `FOLDER_IDS`.
+9. Tab **Stok**: semak harga dan item bertanda "PERLU ISI" dalam `05-Data-Stok-2025\padanan-katalog.csv`.
+10. **Hosting portal pelajar:** Apps Script → **Deploy → New deployment → ⚙ → Web app**
+    - Description: `Portal pelajar`
+    - Execute as: **Me**
+    - Who has access: **Anyone within moe-dl.edu.my**
+    - **Deploy** → salin URL yang berakhir `/exec`. Inilah alamat portal pelajar — sudah boleh dibuka oleh semua pelajar DELIMa, 24 jam.
+11. **Google Site** (selepas Cikgu setuju): *Insert → Embed → By URL* → tampal URL `/exec`, atau tambah butang **Beli sekarang** yang memaut ke URL itu (lebih baik pada telefon). Buang embed Gemini lama.
+
+Kemas kini kod kemudian: tampal kod baharu → **Deploy → Manage deployments → ✎ → Version: New version → Deploy**. URL kekal sama.
+
+## Bahagian B — PC koperasi (±20 minit)
+
+1. Pasang **Google Drive for Desktop** (pautan dalam `06-Muat-Turun.txt`) → log masuk akaun DELIMa pemilik (sama seperti Bahagian A).
+2. Tetapan Drive for Desktop (ikon roda gigi → Preferences): **My Drive → Mirror files**. Tunggu sehingga folder **Koperasi-Sync** kelihatan dalam File Explorer (biasanya `G:\My Drive\Koperasi-Sync`).
+3. Pasang **Node.js LTS** (pautan dalam `06-Muat-Turun.txt`) — tekan Next sahaja. **Mulakan semula PC.**
+4. Salin folder `02-PC-Koperasi\pc-koperasi` dari pendrive ke `C:\Koperasi\pc-koperasi`. (Jangan jalankan terus dari pendrive.)
+5. Dalam `C:\Koperasi\pc-koperasi`, klik dua kali **`pasang-windows.bat`**:
+    - Folder Koperasi-Sync dicari secara automatik → tekan **Enter** untuk terima.
+    - "Admin buka portal dari PC lain?" → **Enter** (Tidak) kecuali perlu.
+    - "Hidupkan automatik bila PC dihidupkan?" → **Enter** (Ya).
+    - Tekan sebarang kekunci → portal admin bermula. **Jangan tutup tetingkap hitam.**
+6. Buka pelayar: **http://localhost:3001** → cipta akaun admin pertama (nama pengguna sendiri, kata laluan ≥ 8 aksara).
+7. Tab **Segerak & QR** → mesti "● Disegerak" dengan masa terkini. Tab **Stok** → item dari Google Sheet kelihatan.
+8. Tab **Pelajar → Import CSV** → senarai pelajar (format: `04-Templat\senarai-pelajar-contoh.csv`).
+9. Settings → Power → **Sleep: Never** semasa musim pendaftaran. Selepas ini, mulakan portal dengan **`mula-koperasi.bat`** jika perlu.
+
+## Bahagian C — Ujian akhir (seminggu sebelum pendaftaran)
+
+- [ ] Akaun pelajar ujian buka URL `/exec` → isi profil → **Auto-pilih semua item wajib** → item betul ikut aliran, jantina, asrama.
+- [ ] Buat pesanan → stok dalam Sheet berkurang.
+- [ ] Imbas QR → bayar RM1.00 → muat naik slip.
+- [ ] Dalam 1–2 minit pesanan muncul di portal admin PC → **Sahkan → Dibungkus → cetak slip → Diambil**.
+- [ ] Status di portal pelajar ikut berubah.
+- [ ] Tukar satu stok kepada 2 dalam Sheet → pelajar nampak "Habis Dijual", admin dapat alert.
+- [ ] Batalkan pesanan ujian. Edarkan URL portal kepada pelajar (Google Site / kumpulan kelas). Cadangan: buka pembelian ikut tingkatan/kelas mengikut jadual.
+
+## Bahagian D — Serah tugas kepada guru lain
+
+**Google** (jika fail dalam My Drive guru lama):
+1. Guru lama: Sheet → **Share** → tambah guru baharu → **Transfer ownership**. Ulang untuk folder **Koperasi-Sync** dan setiap subfolder (Ctrl+A dalam setiap folder — pemilikan folder tidak membawa fail di dalamnya).
+2. Guru baharu: pastikan Koperasi-Sync dalam **My Drive** sendiri (seret dari "Shared with me" jika perlu).
+3. Guru baharu: Apps Script → jalankan **`setup`** (pencetus baharu; data tidak disentuh) → **Deploy → New deployment → Web app** → URL `/exec` baharu → kemas kini Google Site.
+4. Guru lama: Apps Script → **Triggers (ikon jam)** → padam pencetus `prosesSync` → **Manage deployments** → arkibkan deployment lama.
+
+*(Jika guna Shared Drive: cukup tambah guru baharu sebagai Manager, kemudian langkah 3–4.)*
+
+**PC koperasi:**
+1. Guru lama: portal admin → **Admin & Backup → Tambah admin baru** untuk guru baharu. Guru baharu log masuk → nyahaktif akaun lama.
+2. Drive for Desktop: guru lama **Sign out** → guru baharu log masuk (Mirror files).
+3. Klik dua kali **`pasang-windows.bat`** sekali lagi supaya laluan folder baharu dikesan.
+4. Kata laluan admin hilang: Command Prompt → `cd C:\Koperasi\pc-koperasi` → `npm run reset-admin -- namapengguna katalaluanbaru`.
+
+**Tukar PC:** salin folder `C:\Koperasi\pc-koperasi\data` dari PC lama ke PC baharu (lokasi sama) sebelum `pasang-windows.bat`. Hanya **satu PC** menjalankan portal admin pada satu masa.
+
+## Bahagian E — Sekolah lain / guru lain
+
+Hanya dua fail berbeza antara sekolah:
+- `Sekolah.gs` — nama koperasi, bank, sesi, `TINGKATAN` (cth `T1=Tingkatan 1, T2=Tingkatan 2`), `ALIRAN` (cth `UMUM=Umum`), `FOLDER_INDUK_ID`.
+- `Seed.gs` — guna `04-Templat\Seed-kosong.gs`, kemudian import katalog sendiri ke tab Stok (`04-Templat\katalog-templat.csv`, panduan lajur dalam `04-Templat\PANDUAN-KATALOG.md`).
+
+Selepas `setup()`, semua tetapan boleh diubah terus dalam tab **Tetapan** tanpa menyentuh kod.
+
+## Folder Koperasi-Sync (Google Drive)
+
+Dicipta sendiri oleh `setup()`. Jangan tukar nama, pindah, padam atau edit fail di dalamnya.
+
+| Subfolder / fail | Isi |
+| --- | --- |
+| `masuk\` | Pesanan & slip bayaran pelajar |
+| `keluar\` | Arahan dari PC (sahkan, bungkus, tambah stok) |
+| `keluar\selesai\` | Arahan yang sudah diproses |
+| `hasil\` | Keputusan setiap arahan |
+| `stok.json` | Salinan stok, alert & tetapan sekolah |
+
+## Backup & masalah biasa
+
+- Backup automatik setiap hari: `C:\Koperasi\pc-koperasi\data\backup` (30 hari). **Setiap minggu salin folder `data` ke pendrive ini** (folder berasingan, simpan di tempat selamat — ia mengandungi no. KP pelajar).
+- Google Sheet: *File → Version history*. Sebelum sesi baharu: *File → Make a copy*.
+
+| Tanda | Tindakan |
+| --- | --- |
+| Portal admin "● Tiada segerak" | Semak Drive for Desktop log masuk; klik `pasang-windows.bat` semula |
+| Pesanan baharu tidak muncul di PC | Jalankan `setup` sekali lagi dalam Apps Script (akaun pemilik) |
+| Pelajar "Sila log masuk dengan akaun @moe-dl.edu.my" | Pelajar mesti guna akaun DELIMa; semak deployment "Anyone within moe-dl.edu.my" |
+| Pelajar "Sistem sibuk" | Terlalu ramai serentak — cuba sebentar lagi; jadualkan pembelian ikut kelas |
+| Pelajar tidak nampak perubahan kod | **Manage deployments → New version** |
+| Bank tolak QR / jumlah tidak terisi | `DUITNOW_MOD` = `STATIK` |
+| `node` / `npm` tidak dikenali | Pasang Node.js LTS, mulakan semula PC |
+
+Demo dalam talian (data rekaan): https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/ · Kod: https://github.com/sivaramanrajamanickam/koperasi-smt-melaka

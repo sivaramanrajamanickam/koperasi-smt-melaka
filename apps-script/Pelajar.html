@@ -151,9 +151,16 @@ const pilihan = l => l.map(x => `<option value="${esc(x.kod)}">${esc(x.label)}</
 
 /** Panggil fungsi Apps Script dan pulangkan Promise */
 function gs(fn, ...args) {
-  return new Promise(ok => google.script.run
+  // Waktu puncak: Google hadkan ~30 panggilan serentak bagi setiap pemilik skrip. Panggilan yang ditolak
+  // kerana had ini belum dijalankan, jadi selamat dicuba semula.
+  const cuba = n => new Promise(ok => google.script.run
     .withSuccessHandler(r => ok(r || { ok:false, ralat:'Tiada respons' }))
-    .withFailureHandler(e => ok({ ok:false, ralat: e && e.message || 'Ralat rangkaian' }))[fn](...args));
+    .withFailureHandler(e => {
+      const m = e && e.message || 'Ralat rangkaian';
+      if (n < 4 && /too many|simultaneous|serentak|terlalu banyak/i.test(m)) setTimeout(() => cuba(n + 1).then(ok), 1500 * (n + 1) + Math.random() * 1000);
+      else ok({ ok:false, ralat: /too many|simultaneous/i.test(m) ? 'Sistem sibuk. Sila cuba lagi sebentar.' : m });
+    })[fn](...args));
+  return cuba(0);
 }
 function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3500); }
 function tutup(id) { $(id).classList.remove('on'); }

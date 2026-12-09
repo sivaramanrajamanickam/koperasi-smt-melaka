@@ -7,9 +7,13 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-echo Memasang pakej... (perlu internet, 1-2 minit)
-call npm install --omit=dev
-if errorlevel 1 ( echo npm install gagal. Semak sambungan internet. & pause & exit /b 1 )
+if exist node_modules\express\package.json (
+  echo Pakej sudah ada - tidak perlu internet.
+) else (
+  echo Memasang pakej... perlu internet, 1-2 minit
+  call npm install --omit=dev
+  if errorlevel 1 ( echo npm install gagal. Semak sambungan internet. & pause & exit /b 1 )
+)
 node scripts\sediakan.js
 echo.
 echo Mulakan portal admin sekarang? Tutup tetingkap ini untuk berhenti.
