@@ -348,7 +348,7 @@ function paparPesanan(o, b) {
       <h3 style="margin-top:0">1. Buat bayaran</h3>
       <div class="g2">
         ${b.qr ? `<div style="text-align:center"><div id="qrBox" style="display:inline-block;padding:10px;background:#fff;border:1px solid #e5e7eb;border-radius:12px"></div>
-          <div class="muted">${b.qrMod === 'DINAMIK_UJIKAJI' ? 'Imbas dengan aplikasi bank. Jumlah & no. pesanan mungkin terisi sendiri — <b>sila semak sebelum bayar</b>.' : 'Imbas QR DuitNow koperasi, kemudian taip jumlah & no. pesanan.'}</div></div>` : ''}
+          <div class="muted">${b.qrMod === 'DINAMIK_UJIKAJI' ? 'Imbas dengan aplikasi bank. Jumlah akan terisi sendiri — <b>sila semak</b>, dan taip no. pesanan di ruangan rujukan.' : 'Imbas QR DuitNow koperasi, kemudian taip jumlah & no. pesanan.'}</div></div>` : ''}
         <div class="bank"><div style="opacity:.8;font-size:13px">${esc(b.bankNama)}</div><b class="big">${esc(b.bankAkaun)}</b>
           <div>${esc(b.bankPemilik)}</div>
           <div style="margin-top:12px;background:rgba(255,255,255,.12);border-radius:10px;padding:10px">

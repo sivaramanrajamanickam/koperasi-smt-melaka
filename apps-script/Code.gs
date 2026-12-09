@@ -82,7 +82,7 @@ function setup() {
       ['BANK_AKAUN', '1101134524', ''],
       ['BANK_PEMILIK', 'Koperasi Sekolah Menengah Teknik Melaka', ''],
       ['DUITNOW_PAYLOAD', '', 'Teks penuh QR DuitNow statik koperasi (bermula 0002...)'],
-      ['DUITNOW_MOD', 'STATIK', 'STATIK | DINAMIK_UJIKAJI (masukkan jumlah & no. pesanan dalam QR — mesti diuji)'],
+      ['DUITNOW_MOD', 'STATIK', 'STATIK | DINAMIK_UJIKAJI (QR dengan jumlah terisi sendiri — uji dengan QR koperasi dahulu)'],
       ['WAJIB_BERDAFTAR', 'TIDAK', 'YA = hanya pelajar yang disahkan dari PC koperasi boleh membeli'],
       ['FOLDER_SYNC', root.getId(), 'Jangan ubah. Folder Koperasi-Sync'],
       ['FOLDER_IDS', JSON.stringify({ masuk: masuk.getId(), keluar: keluar.getId(), hasil: hasil.getId() }), 'Jangan ubah'],
@@ -547,15 +547,13 @@ function crc16_(str) {
   return ('000' + crc.toString(16).toUpperCase()).slice(-4);
 }
 function qrDenganJumlah_(payload, jumlah, ref) {
+  // Ujian 9/12/2026: app bank menolak QR bila rujukan dimasukkan dalam tag 62/05, dan rujukan dalam 62/08
+  // tidak sampai ke penyata penerima. Jadi QR hanya isi JUMLAH; pelajar taip no. pesanan sendiri.
+  // (parameter ref dikekalkan untuk keserasian, tidak digunakan)
   if (crc16_(payload.slice(0, -4)) !== payload.slice(-4).toUpperCase()) throw new Error('CRC QR asal tidak sah');
   let items = tlv_(payload).filter(function (x) { return x.tag !== '63' && x.tag !== '54'; });
   items = items.map(function (x) { return x.tag === '01' ? { tag: '01', value: '12' } : x; });
-  const r = String(ref).replace(/[^A-Za-z0-9-]/g, '').slice(0, 25);
-  const lama = items.filter(function (x) { return x.tag === '62'; })[0];
-  const sub = [{ tag: '01', value: r }, { tag: '05', value: r }]
-    .concat(lama ? tlv_(lama.value).filter(function (x) { return x.tag !== '01' && x.tag !== '05'; }) : []);
-  items = items.filter(function (x) { return x.tag !== '62'; });
-  items.push({ tag: '54', value: Number(jumlah).toFixed(2) }, { tag: '62', value: bina_(sub) });
+  items.push({ tag: '54', value: Number(jumlah).toFixed(2) });
   items.sort(function (a, b) { return Number(a.tag) - Number(b.tag); });
   const badan = bina_(items) + '6304';
   return badan + crc16_(badan);

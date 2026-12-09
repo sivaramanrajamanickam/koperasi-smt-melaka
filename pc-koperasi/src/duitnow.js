@@ -3,8 +3,9 @@
  * QR DuitNow (format EMVCo Merchant-Presented).
  *
  * STATIK: paparkan QR koperasi seperti asal. Pelajar taip jumlah & ID pesanan sendiri sebagai rujukan.
- * DINAMIK_UJIKAJI: ambil QR statik koperasi, masukkan jumlah (tag 54) dan ID pesanan
- *   (tag 62: 01 = No. Bil, 05 = Label Rujukan), tukar tag 01 kepada "12" (dinamik), kira semula CRC.
+ * DINAMIK_UJIKAJI: ambil QR statik koperasi, masukkan jumlah (tag 54), tukar tag 01 kepada "12", kira semula CRC.
+ *   Ujian 9/12/2026: rujukan dalam tag 62 ditolak app bank (05) atau tidak sampai ke penyata (08),
+ *   jadi QR hanya isi jumlah; pelajar taip no. pesanan sendiri sebagai rujukan.
  *   Ini BUKAN QR dinamik rasmi dari bank/acquirer. Sesetengah aplikasi bank mungkin abaikan jumlah/rujukan
  *   atau menolak QR ini. Mesti diuji dengan beberapa aplikasi bank sebelum digunakan.
  */
@@ -51,24 +52,15 @@ function validate(payload) {
   return { ok: true, merchantName, isDuitNow };
 }
 
-/** Hasilkan payload dengan jumlah + rujukan pesanan */
+/** Hasilkan payload dengan jumlah (orderId tidak dimasukkan — lihat nota di atas) */
 function withAmountAndRef(staticPayload, amount, orderId) {
   const v = validate(staticPayload);
   if (!v.ok) throw new Error(v.ralat);
   let items = parseTLV(String(staticPayload).trim()).filter(x => x.tag !== '63' && x.tag !== '54');
-  const ref = String(orderId).replace(/[^A-Za-z0-9-]/g, '').slice(0, 25);
   items = items.map(x => (x.tag === '01' ? { tag: '01', value: '12' } : x));
   if (!items.some(x => x.tag === '01')) items.splice(1, 0, { tag: '01', value: '12' });
 
-  // Tag 62: kekalkan sub-tag lain, tetapkan 01 (No. Bil) & 05 (Label Rujukan)
-  const old62 = items.find(x => x.tag === '62');
-  let sub = old62 ? parseTLV(old62.value).filter(x => x.tag !== '01' && x.tag !== '05') : [];
-  sub = [{ tag: '01', value: ref }, { tag: '05', value: ref }, ...sub];
-  items = items.filter(x => x.tag !== '62');
-
-  // Susun mengikut nombor tag supaya 54 berada selepas 53, 62 selepas 61
   items.push({ tag: '54', value: Number(amount).toFixed(2) });
-  items.push({ tag: '62', value: buildTLV(sub) });
   items.sort((a, b) => Number(a.tag) - Number(b.tag));
 
   const body = buildTLV(items) + '6304';

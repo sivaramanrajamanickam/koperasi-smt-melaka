@@ -102,7 +102,7 @@ test('QR dinamik: CRC sah', () => {
   const q = c.qrDenganJumlah_(body + crc, 12.5, 'KOP261209ABCD');
   assert.match(q, /010212/);
   assert.match(q, /540512\.50/);
-  assert.match(q, /KOP261209ABCD/);
+  assert.doesNotMatch(q, /KOP261209ABCD/);
   assert.equal(c.crc16_(q.slice(0, -4)), q.slice(-4));
   console.log('SYNC_DIR=' + path.join(sync, 'Koperasi-Sync'));
 });
