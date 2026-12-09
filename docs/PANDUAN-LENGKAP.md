@@ -12,7 +12,8 @@ Ikut bahagian **A → B → C** mengikut urutan. Anggaran masa: 1–1.5 jam. Lak
 | `03-Panduan` | Panduan penuh, pilihan hosting, demo bergambar | Rujukan |
 | `04-Templat` | Templat katalog kosong (sekolah lain), contoh CSV senarai pelajar | Sekolah lain / Bahagian B |
 | `05-Data-Stok-2025` | STOK 2026.xlsx yang ditukar ke CSV + padanan dengan katalog | Rujukan Cikgu |
-| `06-Muat-Turun.txt` | Pautan Node.js & Google Drive for Desktop | Bahagian B |
+| `00-PASANG-NODEJS-DAN-GOOGLE-DRIVE.bat` | Pasang Node.js LTS + Google Drive for Desktop secara automatik (winget) | Bahagian B langkah 1 |
+| `06-Muat-Turun.txt` | Pautan Node.js & Google Drive for Desktop (jika perlu pasang manual) | Bahagian B |
 | `Koperasi-Sistem-dengan-pakej-offline.zip` | Salinan penuh folder ini **berserta pakej Node** (`node_modules`) — hanya untuk PC tanpa internet | Bahagian B (pilihan) |
 
 ## Gambaran sistem
@@ -49,9 +50,9 @@ Kemas kini kod kemudian: tampal kod baharu → **Deploy → Manage deployments �
 
 ## Bahagian B — PC koperasi (±20 minit)
 
-1. Pasang **Google Drive for Desktop** (pautan dalam `06-Muat-Turun.txt`) → log masuk akaun DELIMa pemilik (sama seperti Bahagian A).
-2. Tetapan Drive for Desktop (ikon roda gigi → Preferences): **My Drive → Mirror files**. Tunggu sehingga folder **Koperasi-Sync** kelihatan dalam File Explorer (biasanya `G:\My Drive\Koperasi-Sync`).
-3. Pasang **Node.js LTS** (pautan dalam `06-Muat-Turun.txt`) — tekan Next sahaja. **Mulakan semula PC.**
+1. Pada pendrive, klik dua kali **`00-PASANG-NODEJS-DAN-GOOGLE-DRIVE.bat`** → tekan **Yes** jika Windows minta kebenaran. Ia memasang **Node.js LTS** dan **Google Drive for Desktop** (perlu internet, ±5 minit). Jika PC tiada `winget`, ia membuka halaman muat turun rasmi untuk dipasang secara manual. **Mulakan semula PC** selepas itu.
+2. Buka **Google Drive** (menu Start) → log masuk akaun DELIMa pemilik (sama seperti Bahagian A).
+3. Tetapan Drive for Desktop (ikon roda gigi → Preferences): **My Drive → Mirror files**. Tunggu sehingga folder **Koperasi-Sync** kelihatan dalam File Explorer (biasanya `G:\My Drive\Koperasi-Sync`).
 4. Salin folder `02-PC-Koperasi\pc-koperasi` dari pendrive ke `C:\Koperasi\pc-koperasi`. (Jangan jalankan terus dari pendrive.)
 5. Dalam `C:\Koperasi\pc-koperasi`, klik dua kali **`pasang-windows.bat`**:
     - Folder Koperasi-Sync dicari secara automatik → tekan **Enter** untuk terima.
@@ -72,7 +73,7 @@ Gunakan zip offline hanya jika PC tiada internet semasa memasang:
 2. Buka `C:\Koperasi\Koperasi-Sistem\02-PC-Koperasi\` → salin folder **`pc-koperasi`** (yang ini ada subfolder `node_modules`) ke `C:\Koperasi\pc-koperasi`.
 3. Teruskan dari langkah 5 di atas (`pasang-windows.bat`). Ia akan memaparkan "Pakej sudah ada - tidak perlu internet" dan terus ke tetapan.
 
-Nota: Node.js dan Google Drive for Desktop tetap perlu dipasang dahulu (muat turun installer di PC lain jika perlu), dan Google Drive memerlukan internet untuk segerak semasa sistem digunakan.
+Nota: Node.js dan Google Drive for Desktop tetap perlu dipasang dahulu (`00-PASANG-NODEJS-DAN-GOOGLE-DRIVE.bat` memerlukan internet; tanpa internet, muat turun installer di PC lain), dan Google Drive memerlukan internet untuk segerak semasa sistem digunakan.
 
 ## Bahagian C — Ujian akhir (seminggu sebelum pendaftaran)
 
