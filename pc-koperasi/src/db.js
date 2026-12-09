@@ -9,6 +9,7 @@ const { DATA_DIR } = require('./config');
 fs.mkdirSync(path.join(DATA_DIR, 'resit'), { recursive: true });
 fs.mkdirSync(path.join(DATA_DIR, 'backup'), { recursive: true });
 fs.mkdirSync(path.join(DATA_DIR, 'lampiran'), { recursive: true });
+fs.mkdirSync(path.join(DATA_DIR, 'arkib'), { recursive: true });
 
 const DB_FILE = path.join(DATA_DIR, 'koperasi.db');
 const db = new DatabaseSync(DB_FILE);

@@ -101,6 +101,52 @@ function padamMesej(oleh, emels) {
   return fail;
 }
 
+/**
+ * Graduasi / padam pelajar: (1) arkib dahulu ke data/arkib/<masa>/ (data.json, pesanan.csv, slip & gambar),
+ * (2) arahan PADAM_PELAJAR ke Google, (3) padam di PC. Pelajar yang masih ada pesanan aktif ditolak.
+ */
+const AKTIF = ['MENUNGGU_BAYARAN', 'BAYARAN_DIHANTAR', 'DISAHKAN', 'DIBUNGKUS'];
+function padamPelajar(oleh, emels) {
+  emels = [...new Set((emels || []).map(e => String(e).toLowerCase().trim()).filter(Boolean))];
+  if (!emels.length) throw new UserError('Tiada pelajar dipilih.');
+  const q = sql => db.prepare(sql.replace('(?)', '(' + emels.map(() => '?').join(',') + ')'));
+  const sibuk = q('SELECT id, emel, nama, status FROM pesanan WHERE emel IN (?)').all(...emels).filter(o => AKTIF.includes(o.status));
+  if (sibuk.length) {
+    throw new UserError(`${sibuk.length} pesanan masih aktif (selesaikan / batalkan dahulu): ` +
+      sibuk.slice(0, 8).map(o => `${o.id} ${o.nama} (${o.status})`).join(', ') + (sibuk.length > 8 ? '…' : ''));
+  }
+  const data = {
+    dibuat: now(), oleh, bilangan: emels.length,
+    pelajar: q('SELECT * FROM pelajar WHERE emel IN (?)').all(...emels),
+    pesanan: q('SELECT * FROM pesanan WHERE emel IN (?)').all(...emels),
+    hajat: q('SELECT * FROM hajat WHERE emel IN (?)').all(...emels),
+    mesej: q('SELECT * FROM mesej WHERE emel IN (?)').all(...emels),
+  };
+  // 1. Arkib (mesti berjaya sebelum apa-apa dipadam)
+  const nama = 'graduasi-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const dir = path.join(cfg.DATA_DIR, 'arkib', nama);
+  fs.mkdirSync(path.join(dir, 'fail'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify(data, null, 1));
+  const cols = ['id', 'masa', 'status', 'emel', 'nama', 'kelas', 'tingkatan', 'penjaga', 'telefon', 'jumlah', 'rujukan_bank', 'masa_bayar', 'catatan', 'item_json'];
+  const sel = v => { const s = v == null ? '' : String(v); const t = /^[=+\-@]/.test(s) ? "'" + s : s; return /[",\n\r']/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  fs.writeFileSync(path.join(dir, 'pesanan.csv'), '\ufeff' + [cols.join(','), ...data.pesanan.map(o => cols.map(c => sel(o[c])).join(','))].join('\r\n'));
+  const failTempatan = [
+    ...data.pesanan.filter(o => o.resit_fail).map(o => path.join(cfg.DATA_DIR, 'resit', path.basename(o.resit_fail))),
+    ...data.mesej.filter(m => m.lampiran).map(m => path.join(cfg.DATA_DIR, 'lampiran', path.basename(m.lampiran))),
+  ];
+  for (const f of failTempatan) if (fs.existsSync(f)) fs.copyFileSync(f, path.join(dir, 'fail', path.basename(f)));
+  // 2. Google (±1 minit)
+  const arahan = hantarArahan(oleh, { jenis: 'PADAM_PELAJAR', emel: emels });
+  // 3. PC
+  tx(() => {
+    for (const t of ['pelajar', 'pesanan', 'hajat', 'mesej', 'mesej_thread']) q(`DELETE FROM ${t} WHERE emel IN (?)`).run(...emels);
+  });
+  for (const f of failTempatan) { try { fs.unlinkSync(f); } catch { /* tiada */ } }
+  const ringkasan = { pelajar: data.pelajar.length, pesanan: data.pesanan.length, hajat: data.hajat.length, mesej: data.mesej.length, fail: failTempatan.length };
+  audit(oleh, 'GRADUASI_PADAM_PELAJAR', { ...ringkasan, emel: emels, arkib: dir });
+  return { arkib: dir, arahan, ...ringkasan };
+}
+
 function importStok() {
   const p = path.join(cfg.SYNC_DIR, 'stok.json');
   if (!fs.existsSync(p)) return false;
@@ -215,4 +261,4 @@ function status() {
   };
 }
 
-module.exports = { UserError, syncReady, runOnce, status, hantarArahan, hantarAkaun, balasMesej, padamMesej, importMesej, tukarStatus, ubahStok, hantarPelajar, importPesanan, importStok, importHasil };
+module.exports = { UserError, syncReady, runOnce, status, hantarArahan, hantarAkaun, padamPelajar, balasMesej, padamMesej, importMesej, tukarStatus, ubahStok, hantarPelajar, importPesanan, importStok, importHasil };

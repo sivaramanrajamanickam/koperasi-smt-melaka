@@ -213,6 +213,30 @@
         return { kredensial: kred, langkau };
       });
     }],
+    ['GET', /^\/api\/graduate\/candidates$/, () => {
+      need();
+      return KopDemo.run('', G => {
+        const P = G.bacaPesanan_(), M = jadual(G, 'Mesej'), H = hajatAktif(G), pl = KopDemo.pc().pelajar, AKT = ['MENUNGGU_BAYARAN', 'BAYARAN_DIHANTAR', 'DISAHKAN', 'DIBUNGKUS'];
+        const semua = pl.map(p => ({ emel: p.emel, nama: p.nama, kelas: p.kelas, tingkatan: p.tingkatan, berdaftar: 1 }));
+        P.forEach(o => { if (!semua.some(x => x.emel === o.Emel)) semua.push({ emel: o.Emel, nama: o.NamaPelajar, kelas: o.Kelas, tingkatan: o.Tingkatan, berdaftar: 0 }); });
+        return { pelajar: semua.map(x => ({ ...x, pesanan: P.filter(o => o.Emel === x.emel).length, aktif: P.filter(o => o.Emel === x.emel && AKT.includes(o.Status)).length,
+          mesej: M.filter(m => m.Emel === x.emel).length, hajat: H.filter(h => h.Emel === x.emel).length })) };
+      });
+    }],
+    ['POST', /^\/api\/graduate$/, (m, b) => {
+      need();
+      if (b.sah !== 'PADAM') throw new Ralat('Taip PADAM untuk mengesahkan.');
+      const emels = (b.emel || []).map(e => String(e).toLowerCase());
+      return KopDemo.run('', G => {
+        const AKT = ['MENUNGGU_BAYARAN', 'BAYARAN_DIHANTAR', 'DISAHKAN', 'DIBUNGKUS'];
+        const sibuk = G.bacaPesanan_().filter(o => emels.includes(o.Emel) && AKT.includes(o.Status));
+        if (sibuk.length) throw new Ralat(sibuk.length + ' pesanan masih aktif (selesaikan / batalkan dahulu): ' + sibuk.map(o => o.ID).join(', '));
+        const r = KopDemo.arahan({ jenis: 'PADAM_PELAJAR', emel: emels }, need());
+        const pc = KopDemo.pc(); const n = pc.pelajar.length;
+        pc.pelajar = pc.pelajar.filter(p => !emels.includes(p.emel));
+        return { arkib: '(demo) Dalam sistem sebenar: data\\arkib\\graduasi-<tarikh> dalam PC', pelajar: n - pc.pelajar.length, pesanan: r.pesanan, mesej: r.mesej, hajat: r.hajat, fail: r.fail };
+      });
+    }],
     ['POST', /^\/api\/accounts\/disable$/, (m, b) => {
       need();
       KopDemo.run('', () => {

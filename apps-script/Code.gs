@@ -216,7 +216,7 @@ function simpanProfil(p, tok) {
         ['LELAKI', 'PEREMPUAN'].indexOf(p.jantina) < 0 || ['ASRAMA', 'HARIAN'].indexOf(p.kediaman) < 0) {
       throw new RalatPengguna('Maklumat profil tidak lengkap.');
     }
-    const row = [e, nama, kelas, p.tingkatan, p.aliran, p.jantina, p.kediaman, 'TIDAK', new Date()];
+    const row = [e, teksSel_(nama), teksSel_(kelas), p.tingkatan, p.aliran, p.jantina, p.kediaman, 'TIDAK', new Date()];
     if (ada) sh.getRange(ada.baris, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
     return { pelajar: profil_(e) };
   }, tok);
@@ -277,7 +277,7 @@ function buatPesanan(input, tok) {
       const id = idBaru_();
       const jam = Number(tetapan_('TEMPOH_TEMPAHAN_JAM')) || 24;
       const tamat = new Date(Date.now() + jam * 3600e3);
-      sheet_(SH.PESANAN).appendRow([id, new Date(), e, pr.nama, pr.kelas, pr.tingkatan, penjaga, "'" + tel, jumlah, ST.TUNGGU,
+      sheet_(SH.PESANAN).appendRow([id, new Date(), e, teksSel_(pr.nama), teksSel_(pr.kelas), pr.tingkatan, teksSel_(penjaga), "'" + tel, jumlah, ST.TUNGGU,
         '', '', '', '', tamat, teksItem_(baris), JSON.stringify(baris), e, new Date()]);
       tandaStokBerubah_();
       const o = satuPesanan_(id);
@@ -323,7 +323,7 @@ function hantarBukti(id, d, tok) {
       folder_('masuk').createFile(Utilities.newBlob(bytes, jenis.mime, nama));
       const sh = sheet_(SH.PESANAN), c = kol_(HDR.Pesanan);
       sh.getRange(o._baris, c.Status + 1).setValue(ST.HANTAR);
-      sh.getRange(o._baris, c.RujukanBank + 1).setValue(ref);
+      sh.getRange(o._baris, c.RujukanBank + 1).setValue(teksSel_(ref));
       sh.getRange(o._baris, c.MasaBayar + 1).setValue(String(d.masa || '').slice(0, 30));
       sh.getRange(o._baris, c.ResitFail + 1).setValue(nama);
       sh.getRange(o._baris, c.DikemaskiniOleh + 1).setValue(e);
@@ -495,7 +495,7 @@ function hantarMesej(d, tok) {
         lampiran = 'LAMPIRAN_' + id + '.' + jenis.ext;
         folder_('masuk').createFile(Utilities.newBlob(bytes, jenis.mime, lampiran));
       }
-      sheetPasti_(SH.MESEJ).appendRow([id, new Date(), e, 'PELAJAR', e, teks, lampiran, '']);
+      sheetPasti_(SH.MESEJ).appendRow([id, new Date(), e, 'PELAJAR', e, teksSel_(teks), lampiran, '']);
       eksportMesej_(e);
       return mesejSaya(TOKEN_);
     });
@@ -552,6 +552,66 @@ function padamMesej_(emels) {
   }
   (emels || Object.keys(kena)).forEach(function (e) { const it = masuk.getFilesByName(failMesej_(e)); while (it.hasNext()) it.next().setTrashed(true); });
   return { bilangan: n };
+}
+
+/* =====================================================================
+ * GRADUASI / PADAM PELAJAR (arahan PADAM_PELAJAR dari PC — PC membuat arkib dahulu)
+ *  Memadam profil, pesanan, slip, hajat, mesej (+gambar) dan akaun log masuk pelajar dari Sheet & Drive.
+ *  Pelajar yang masih ada pesanan aktif (belum diambil / dibatalkan) DILANGKAU supaya stok tidak tersilap.
+ *  LogStok dikekalkan untuk audit stok, tetapi emel pelajar diganti "(pelajar dipadam)".
+ * ===================================================================== */
+function padamPelajar_(emels) {
+  const set = {};
+  (emels || []).forEach(function (e) { e = String(e).toLowerCase().trim(); if (e) set[e] = 1; });
+  const AKTIF = [ST.TUNGGU, ST.HANTAR, ST.SAH, ST.BUNGKUS];
+  const dilangkau = {};
+  bacaPesanan_().forEach(function (o) {
+    const e = String(o.Emel).toLowerCase();
+    if (set[e] && AKTIF.indexOf(o.Status) >= 0) dilangkau[e] = 1;
+  });
+  Object.keys(dilangkau).forEach(function (e) { delete set[e]; });
+  const fail = {};
+  Object.keys(set).forEach(function (e) { fail[failMesej_(e)] = 1; });
+  const n = {
+    pelajar: buangBaris_(SH.PELAJAR, 0, set),
+    pesanan: buangBaris_(SH.PESANAN, 2, set, function (r) { fail[r[0] + '.json'] = 1; if (r[12]) fail[r[12]] = 1; }),
+    hajat: buangBaris_(SH.HAJAT, 2, set),
+    mesej: buangBaris_(SH.MESEJ, 2, set, function (r) { if (r[6]) fail[r[6]] = 1; }),
+    akaun: buangBaris_(SH.AKAUN, 1, set),
+  };
+  Object.keys(set).forEach(tamatSesi_);
+  // Fail dalam Drive (pesanan JSON, slip, gambar & thread mesej)
+  let f = 0;
+  const it = folder_('masuk').getFiles();
+  while (it.hasNext()) { const x = it.next(); if (fail[x.getName()]) { x.setTrashed(true); f++; } }
+  // LogStok: kekalkan pergerakan stok, buang identiti
+  const log = sheet_(SH.LOG);
+  if (log && log.getLastRow() > 1) {
+    const v = log.getRange(2, 6, log.getLastRow() - 1, 1).getValues();
+    let ubah = false;
+    v.forEach(function (r) { if (set[String(r[0]).toLowerCase()]) { r[0] = '(pelajar dipadam)'; ubah = true; } });
+    if (ubah) log.getRange(2, 6, v.length, 1).setValues(v);
+  }
+  tandaStokBerubah_();
+  n.fail = f;
+  n.dilangkau = Object.keys(dilangkau);
+  return n;
+}
+
+/** Buang baris yang lajur `kol`nya ialah emel dalam `set`. Tulis semula sekali gus (laju untuk ratusan pelajar) */
+function buangBaris_(nama, kol, set, kumpul) {
+  const sh = sheet_(nama);
+  if (!sh || sh.getLastRow() < 2) return 0;
+  const v = sh.getDataRange().getValues(), h = v.shift();
+  const kekal = [];
+  let buang = 0;
+  v.forEach(function (r) {
+    if (r[0] !== '' && set[String(r[kol]).toLowerCase()]) { buang++; if (kumpul) kumpul(r); } else kekal.push(r.map(function (x) { return typeof x === 'string' ? teksSel_(x) : x; }));
+  });
+  if (!buang) return 0;
+  sh.getRange(2, 1, v.length, h.length).clearContent();
+  if (kekal.length) sh.getRange(2, 1, kekal.length, h.length).setValues(kekal);
+  return buang;
 }
 
 /* =====================================================================
@@ -770,10 +830,12 @@ function jalankanArahan_(c) {
       if (!e || !teks) throw new Error('Mesej kosong');
       const sh = sheetPasti_(SH.MESEJ);
       const id = 'M' + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Utilities.getUuid().slice(0, 4).toUpperCase();
-      sh.appendRow([id, new Date(), e, 'ADMIN', oleh, teks, '', '']);
+      sh.appendRow([id, new Date(), e, 'ADMIN', oleh, teksSel_(teks), '', '']);
       eksportMesej_(e);
       return { id: id, emel: e };
     }
+    case 'PADAM_PELAJAR':
+      return padamPelajar_(c.emel || []);
     case 'PADAM_MESEJ':
       return padamMesej_(c.semua === true ? null : (c.emel || []).map(function (x) { return String(x).toLowerCase(); }));
     case 'EKSPORT_SEMULA':
@@ -814,7 +876,7 @@ function tukarStatus_(id, ke, oleh, catatan) {
   if (dilepasDulu && !dilepasKini) lepasStok_(o, -1, oleh, 'Dibuka semula');
   const sh = sheet_(SH.PESANAN), c = kol_(HDR.Pesanan);
   sh.getRange(o._baris, c.Status + 1).setValue(ke);
-  if (catatan !== undefined && catatan !== null) sh.getRange(o._baris, c.Catatan + 1).setValue(String(catatan).slice(0, 300));
+  if (catatan !== undefined && catatan !== null) sh.getRange(o._baris, c.Catatan + 1).setValue(teksSel_(String(catatan).slice(0, 300)));
   sh.getRange(o._baris, c.DikemaskiniOleh + 1).setValue(oleh);
   sh.getRange(o._baris, c.DikemaskiniPada + 1).setValue(new Date());
   eksportPesanan_(satuPesanan_(id));
@@ -993,6 +1055,8 @@ function ujiQr() {
  * PEMBANTU
  * ===================================================================== */
 function sheet_(n) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(n); }
+/** Teks daripada pengguna: elak ditafsir sebagai formula / nombor oleh Sheets (cth "=..." atau "0123") */
+function teksSel_(x) { const t = String(x == null ? '' : x); return /^[=+\-@]/.test(t) || /^0\d/.test(t) ? "'" + t : t; }
 /** Tab baharu (Hajat/Akaun) dicipta sendiri pada pemasangan lama */
 function sheetPasti_(n) {
   let sh = sheet_(n);

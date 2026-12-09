@@ -19,8 +19,8 @@ function toCsv(rows) {
   if (!rows.length) return '﻿';
   const cols = Object.keys(rows[0]);
   const q = v => {
-    const s = v == null ? '' : String(v);
-    return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    const s0 = v == null ? '' : String(v), s = /^[=+\-@]/.test(s0) ? "'" + s0 : s0; // elak formula Excel
+    return /[",\n\r']/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   return '﻿' + [cols.join(','), ...rows.map(r => cols.map(c => q(r[c])).join(','))].join('\r\n');
 }
@@ -256,6 +256,25 @@ function createAdminApp() {
     const emels = (Array.isArray(b.emel) ? b.emel : [b.emel]).map(e => String(e || '').toLowerCase()).filter(Boolean);
     if (!emels.length) throw new UserError('Pilih pelajar.');
     return { arahan: sync.padamMesej(a, emels) };
+  }));
+
+  /* ---------- Graduasi / padam pelajar ---------- */
+  app.get('/api/graduate/candidates', wrap(req => {
+    need(req);
+    return { pelajar: db.prepare(`WITH semua AS (
+        SELECT emel, nama, kelas, tingkatan, 1 AS berdaftar FROM pelajar
+        UNION ALL SELECT emel, MAX(nama), MAX(kelas), MAX(tingkatan), 0 FROM pesanan WHERE emel NOT IN (SELECT emel FROM pelajar) GROUP BY emel)
+      SELECT s.*, (SELECT COUNT(*) FROM pesanan o WHERE o.emel = s.emel) AS pesanan,
+        (SELECT COUNT(*) FROM pesanan o WHERE o.emel = s.emel AND o.status IN ('MENUNGGU_BAYARAN','BAYARAN_DIHANTAR','DISAHKAN','DIBUNGKUS')) AS aktif,
+        (SELECT COUNT(*) FROM mesej m WHERE m.emel = s.emel) AS mesej, (SELECT COUNT(*) FROM hajat h WHERE h.emel = s.emel) AS hajat
+      FROM semua s ORDER BY tingkatan, kelas, nama`).all() };
+  }));
+  app.post('/api/graduate', wrap(req => {
+    const a = need(req), b = req.body || {};
+    if (b.sah !== 'PADAM') throw new UserError('Taip PADAM untuk mengesahkan.');
+    const emels = Array.isArray(b.emel) ? b.emel : [];
+    if (emels.length > 3000) throw new UserError('Terlalu banyak sekali gus.');
+    return sync.padamPelajar(a, emels);
   }));
 
   /* ---------- Hajat (barang habis yang ditunggu pelajar) ---------- */

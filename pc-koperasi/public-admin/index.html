@@ -163,7 +163,8 @@
     <div class="kad" style="background:#f8fafc;margin-top:12px">
       <b>Akaun log masuk pelajar (pilihan)</b> — untuk pelajar yang tidak dapat guna akaun DELIMa. Akaun hanya dicipta di sini oleh admin dan dipautkan kepada emel MOE pelajar.
       Kata laluan dipaparkan <b>sekali sahaja</b> untuk dicetak; PC dan Google hanya menyimpan hash. Portal perlu <code>LOGIN_KATA_LALUAN = YA</code> dalam tab Tetapan (lihat panduan).
-      <div class="row" style="margin-top:8px"><button class="b b-o" onclick="janaPukal()">Jana akaun untuk semua pelajar dalam senarai ini yang belum ada akaun</button></div>
+      <div class="row" style="margin-top:8px"><button class="b b-o" onclick="janaPukal()">Jana akaun untuk semua pelajar dalam senarai ini yang belum ada akaun</button>
+        <button class="b b-m" onclick="bukaGraduasi()">🎓 Graduasi / padam pelajar…</button></div>
     </div>
     <div id="tidakDaftar"></div>
     <div style="overflow:auto;max-height:55vh;margin-top:10px"><table>
@@ -249,6 +250,27 @@
   <p class="noprint ralat">Kata laluan ini tidak disimpan di mana-mana dan tidak boleh dipaparkan semula. Cetak atau muat turun sekarang, kemudian berikan kepada pelajar secara peribadi.</p>
   <p class="noprint"><button class="b b-o" onclick="cetakKred()">🖨 Cetak slip</button> <button class="b b-k" onclick="csvKred()">⬇ Muat turun CSV</button></p>
   <div id="kredIsi" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px"></div>
+</div></div>
+
+<div class="modal" id="mGrad"><div class="kad">
+  <div class="row" style="justify-content:space-between"><h3 style="margin:0">🎓 Graduasi / padam data pelajar</h3><button class="b b-k" onclick="tutup('mGrad')">✕</button></div>
+  <p class="muted">Untuk pelajar yang sudah tamat sekolah atau berpindah. Langkah: (1) arkib disimpan dalam PC ini: <code>data\arkib\graduasi-&lt;tarikh&gt;</code> (data.json, pesanan.csv, slip & gambar);
+    (2) semua data pelajar dipadam dari Google Sheet & Drive (profil, pesanan, slip, hajat, mesej, akaun log masuk) dalam ±1 minit; (3) dipadam dari PC (pangkalan data pelajar termasuk No. KP, pesanan, slip, mesej).
+    Pergerakan stok dalam LogStok dikekalkan tanpa nama. Pelajar yang masih ada pesanan aktif tidak boleh dipadam.</p>
+  <div class="row">
+    <label style="margin:0">Tingkatan <select id="gTing" onchange="lukisGrad()"></select></label>
+    <label style="margin:0">Kelas <select id="gKelas" onchange="lukisGrad()"></select></label>
+    <input id="gCari" placeholder="Cari nama / emel" oninput="lukisGrad()" style="flex:1;min-width:180px">
+    <label style="margin:0"><input type="checkbox" id="gSemua" onchange="pilihSemuaGrad(this.checked)"> Pilih semua yang dipapar</label>
+  </div>
+  <div style="overflow:auto;max-height:45vh;margin-top:8px"><table>
+    <thead><tr><th></th><th>Pelajar</th><th>Kelas</th><th>Ting.</th><th>Pesanan</th><th>Mesej</th><th>Hajat</th></tr></thead><tbody id="tbGrad"></tbody></table></div>
+  <div class="kad" style="background:#fef2f2;margin-top:10px">
+    <b id="gRingkas">0 pelajar dipilih</b>
+    <p class="muted">Tindakan ini tidak boleh dibatalkan dalam sistem (hanya arkib dalam PC ini yang kekal). Taip <b>PADAM</b> untuk sahkan.</p>
+    <div class="row"><input id="gSah" placeholder="PADAM" style="width:120px"><button class="b b-m" onclick="graduasi()">Arkib & padam pelajar dipilih</button></div>
+    <div id="gHasil" class="muted"></div>
+  </div>
 </div></div>
 
 <div id="toast"></div>
@@ -504,6 +526,44 @@ function csvKred() {
   a.download = 'akaun-pelajar-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
 }
 function tutupKred() { if (confirm('Tutup? Kata laluan tidak boleh dipaparkan semula.')) { KRED = []; $('kredIsi').innerHTML = ''; tutup('mKred'); } }
+
+/* ---------- Graduasi / padam pelajar ---------- */
+let GRAD = [], GPILIH = new Set();
+async function bukaGraduasi() {
+  const r = await api('/api/graduate/candidates'); if (!r.ok) return;
+  GRAD = r.pelajar; GPILIH = new Set();
+  const opt = (l, s) => '<option value="">Semua</option>' + [...new Set(l)].filter(Boolean).sort().map(x => `<option ${x === s ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  $('gTing').innerHTML = opt(GRAD.map(p => p.tingkatan)); $('gKelas').innerHTML = opt(GRAD.map(p => p.kelas));
+  $('gSah').value = ''; $('gHasil').textContent = ''; $('gSemua').checked = false;
+  lukisGrad(); $('mGrad').classList.add('on');
+}
+function gradDipapar() {
+  const t = $('gTing').value, k = $('gKelas').value, q = $('gCari').value.toLowerCase();
+  return GRAD.filter(p => (!t || p.tingkatan === t) && (!k || p.kelas === k) && (!q || (p.nama + ' ' + p.emel).toLowerCase().includes(q)));
+}
+function lukisGrad() {
+  $('tbGrad').innerHTML = gradDipapar().map(p => `<tr><td><input type="checkbox" ${GPILIH.has(p.emel) ? 'checked' : ''} ${p.aktif ? 'disabled title="Ada pesanan aktif"' : ''}
+      onchange="this.checked ? GPILIH.add('${esc(p.emel)}') : GPILIH.delete('${esc(p.emel)}'); ringkasGrad()"></td>
+    <td>${esc(p.nama)}<div class="muted">${esc(p.emel)}${p.berdaftar ? '' : ' · tiada dalam pangkalan data PC'}</div></td><td>${esc(p.kelas)}</td><td>${esc(p.tingkatan)}</td>
+    <td>${p.pesanan}${p.aktif ? ` <span class="ralat">(${p.aktif} aktif)</span>` : ''}</td><td>${p.mesej}</td><td>${p.hajat}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Tiada pelajar.</td></tr>';
+  ringkasGrad();
+}
+function pilihSemuaGrad(on) { for (const p of gradDipapar()) if (!p.aktif) on ? GPILIH.add(p.emel) : GPILIH.delete(p.emel); lukisGrad(); }
+function ringkasGrad() {
+  const s = GRAD.filter(p => GPILIH.has(p.emel));
+  $('gRingkas').textContent = `${s.length} pelajar dipilih · ${s.reduce((a, p) => a + p.pesanan, 0)} pesanan · ${s.reduce((a, p) => a + p.mesej, 0)} mesej · ${s.reduce((a, p) => a + p.hajat, 0)} hajat`;
+}
+async function graduasi() {
+  if (!GPILIH.size) return toast('Pilih pelajar dahulu.');
+  if ($('gSah').value.trim() !== 'PADAM') return toast('Taip PADAM untuk sahkan.');
+  if (!confirm(`Arkib & padam ${GPILIH.size} pelajar dari Google dan PC ini?`)) return;
+  const r = await api('/api/graduate', { method:'POST', body:{ emel: [...GPILIH], sah: 'PADAM' } });
+  if (!r.ok) return;
+  $('gHasil').innerHTML = `✓ ${r.pelajar} rekod pelajar, ${r.pesanan} pesanan, ${r.mesej} mesej, ${r.hajat} hajat, ${r.fail} fail dipadam dari PC. Google dikemas kini dalam ±1 minit.<br>Arkib: <code>${esc(r.arkib)}</code>`;
+  $('gSah').value = ''; GPILIH = new Set();
+  const c = await api('/api/graduate/candidates'); if (c.ok) { GRAD = c.pelajar; lukisGrad(); }
+  muatPelajar();
+}
 
 /* ---------- Mesej ---------- */
 let THREAD = null, THREADS = [];

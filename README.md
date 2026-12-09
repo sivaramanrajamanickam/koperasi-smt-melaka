@@ -42,6 +42,7 @@ Sistem jualan keperluan sekolah & asrama untuk Koperasi SMT Melaka (Sesi 2026).
 - **Hajat**: "🔔 Maklumkan saya" pada barang habis; notis dalam portal + emel bila stok ditambah. Admin nampak permintaan setiap barang.
 - **Sejarah penuh**: semua pesanan termasuk yang ditolak/batal (dengan sebab), dan senarai hajat.
 - **Mesej**: satu thread pelajar ↔ koperasi (teks + gambar); admin balas dan boleh padam sejarah seorang pelajar atau semua.
+- **Graduasi / padam pelajar** (portal admin): pilih kelas/tingkatan/pelajar → arkib di PC dahulu → padam profil, pesanan, slip, hajat, mesej & akaun dari Google dan PC; dilog dalam audit.
 - **Log masuk kata laluan (pilihan, mati secara lalai)**: akaun dicipta admin sahaja, dipautkan kepada emel MOE; hash PBKDF2-SHA256, had cubaan, sesi 6 jam. Perlu deployment kedua "Anyone" — lihat `docs/PANDUAN-LENGKAP.md` Bahagian F3.
 
 ## Kandungan repo

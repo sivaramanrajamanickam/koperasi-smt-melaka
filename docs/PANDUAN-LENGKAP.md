@@ -150,6 +150,32 @@ Untuk pelajar yang tidak dapat guna akaun DELIMa. **Akaun hanya dicipta oleh adm
 Untuk mematikan: `LOGIN_KATA_LALUAN` = `TIDAK` dan **Archive** deployment kedua (Manage deployments).
 Pilihan lanjutan: `KATA_LALUAN_ITERASI` dalam `.env` PC (lalai 2000; lebih tinggi = lebih kuat tetapi log masuk lebih perlahan).
 
+## Bahagian G — Graduasi / padam data pelajar
+
+Untuk pelajar tamat sekolah, berpindah, atau permintaan padam data. PC koperasi → tab **Pelajar & akaun** → **🎓 Graduasi / padam pelajar…**
+1. Tapis ikut **Tingkatan** / **Kelas** atau cari nama → tanda pelajar (atau **Pilih semua yang dipapar**). Pelajar yang masih ada pesanan aktif (belum *Diambil* / *Batal* / *Ditolak*) tidak boleh dipilih.
+2. Taip **PADAM** → **Arkib & padam pelajar dipilih** → sahkan.
+3. Sistem membuat **arkib dahulu** dalam `C:\Koperasi\pc-koperasi\data\arkib\graduasi-<tarikh>\` (`data.json` semua rekod termasuk No. KP, `pesanan.csv` untuk Excel, folder `fail` dengan slip & gambar). Kemudian data dipadam dari PC serta-merta, dan dari Google Sheet & Drive dalam ±1 minit.
+4. Setiap graduasi direkod dalam **Log audit** (Admin & Backup → Eksport → Log audit).
+
+Simpan folder arkib di tempat selamat (ia mengandungi No. KP) dan padam apabila tempoh simpanan rekod kewangan sekolah tamat.
+
+## Di mana data disimpan
+
+| Data | Google Sheet (akaun pemilik) | Google Drive `Koperasi-Sync` | PC koperasi (`C:\Koperasi\pc-koperasi\data`) |
+| --- | --- | --- | --- |
+| Stok, harga, katalog | tab **Stok**, **LogStok**, **Alert** | `stok.json` (salinan) | salinan untuk paparan |
+| Profil pelajar (nama, kelas, aliran) | tab **Pelajar** | — | `koperasi.db` (+ **No. KP**, hanya di PC) |
+| Pesanan & status | tab **Pesanan** | `masuk\KOP….json` | `koperasi.db` |
+| Slip bayaran | — | `masuk\KOP…_resit_…` | `resit\` (arkib) |
+| Hajat | tab **Hajat** | dalam `stok.json` | `koperasi.db` |
+| Mesej & gambar | tab **Mesej** | `masuk\MESEJ_….json`, `masuk\LAMPIRAN_…` | `koperasi.db`, `lampiran\` |
+| Akaun log masuk pelajar | tab **Akaun** (hash sahaja) | — | nama pengguna sahaja (tiada kata laluan) |
+| Admin PC, log audit, backup | — | — | `koperasi.db`, `backup\`, `arkib\` |
+| Tetapan sekolah | tab **Tetapan** | `stok.json` | — |
+
+Padam data seorang/sekumpulan pelajar: gunakan Bahagian G (jangan padam baris secara manual). Padam mesej sahaja: tab **Mesej**.
+
 ## Folder Koperasi-Sync (Google Drive)
 
 Dicipta sendiri oleh `setup()`. Jangan tukar nama, pindah, padam atau edit fail di dalamnya.
