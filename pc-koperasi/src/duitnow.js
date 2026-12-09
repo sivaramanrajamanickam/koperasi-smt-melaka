@@ -42,7 +42,7 @@ function crc16(str) {
 function validate(payload) {
   const p = String(payload || '').trim();
   if (!p) return { ok: false, ralat: 'Tiada payload QR' };
-  if (!p.startsWith('000201')) return { ok: false, ralat: 'Bukan QR EMVCo (mesti bermula 000201)' };
+  if (!/^0002\d\d/.test(p)) return { ok: false, ralat: 'Bukan QR EMVCo (mesti bermula 0002...)' };
   const body = p.slice(0, -4);
   if (crc16(body) !== p.slice(-4).toUpperCase()) return { ok: false, ralat: 'CRC tidak sepadan — salin semula teks QR' };
   const items = parseTLV(p);

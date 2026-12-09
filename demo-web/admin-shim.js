@@ -136,7 +136,7 @@
       need();
       return KopDemo.run('', G => {
         const p = String(b.payload || '').trim();
-        if (!p.startsWith('000201')) throw new Ralat('Bukan QR EMVCo (mesti bermula 000201)');
+        if (!/^0002\d\d/.test(p)) throw new Ralat('Bukan QR EMVCo (mesti bermula 0002...)');
         if (G.crc16_(p.slice(0, -4)) !== p.slice(-4).toUpperCase()) throw new Ralat('CRC tidak sepadan — salin semula teks QR');
         const items = G.tlv_(p);
         const img = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createDataURL(5, 2); };

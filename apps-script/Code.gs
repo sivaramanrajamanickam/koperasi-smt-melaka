@@ -81,7 +81,7 @@ function setup() {
       ['BANK_NAMA', 'Bank Rakyat', ''],
       ['BANK_AKAUN', '1101134524', ''],
       ['BANK_PEMILIK', 'Koperasi Sekolah Menengah Teknik Melaka', ''],
-      ['DUITNOW_PAYLOAD', '', 'Teks penuh QR DuitNow statik koperasi (bermula 000201...)'],
+      ['DUITNOW_PAYLOAD', '', 'Teks penuh QR DuitNow statik koperasi (bermula 0002...)'],
       ['DUITNOW_MOD', 'STATIK', 'STATIK | DINAMIK_UJIKAJI (masukkan jumlah & no. pesanan dalam QR — mesti diuji)'],
       ['WAJIB_BERDAFTAR', 'TIDAK', 'YA = hanya pelajar yang disahkan dari PC koperasi boleh membeli'],
       ['FOLDER_SYNC', root.getId(), 'Jangan ubah. Folder Koperasi-Sync'],
