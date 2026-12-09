@@ -80,10 +80,17 @@
     }],
     ['GET', /^\/api\/orders$/, (m, b, q) => {
       need();
-      const st = q.get('status') || '', cari = (q.get('q') || '').toLowerCase();
+      const st = q.get('status') || '', cari = (q.get('q') || '').toLowerCase(), em = (q.get('emel') || '').toLowerCase();
       return KopDemo.run('', G => ({ pesanan: G.bacaPesanan_().map(o => pesananPC(G, o))
-        .filter(o => (!st || o.status === st) && (!cari || [o.id, o.nama, o.emel, o.kelas, o.rujukan_bank].join(' ').toLowerCase().includes(cari)))
+        .filter(o => (!st || o.status === st) && (!em || o.emel === em) && (!cari || [o.id, o.nama, o.emel, o.kelas, o.rujukan_bank,
+          o.pelajar && o.pelajar.no_kp, o.pelajar && o.pelajar.pengguna].join(' ').toLowerCase().includes(cari)))
         .sort((a, b2) => (a.masa < b2.masa ? 1 : -1)) }));
+    }],
+    ['GET', /^\/api\/print-settings$/, () => { need(); return { slipPerHalaman: KopDemo.pc().slipN || 6, pilihan: [1, 2, 3, 4, 6, 8, 9, 10, 12], sekolah: KopDemo.run('', G => G.infoSekolah_()).nama }; }],
+    ['POST', /^\/api\/print-settings$/, (m, b) => {
+      need(); const n = Number(b.slipPerHalaman);
+      if (![1, 2, 3, 4, 6, 8, 9, 10, 12].includes(n)) throw new Ralat('Pilih 1, 2, 3, 4, 6, 8, 9, 10 atau 12 slip setiap halaman');
+      KopDemo.run('', () => { KopDemo.pc().slipN = n; }); return { slipPerHalaman: n };
     }],
     ['POST', /^\/api\/orders\/([^/]+)\/status$/, (m, b) => ralatArahan(arahan({ jenis: 'STATUS', pesanan: decodeURIComponent(m[1]), status: b.status, catatan: b.note ?? null })) || { arahan: 'demo' }],
     ['GET', /^\/api\/stock$/, () => { need(); return KopDemo.run('', G => ({ stok: stokPC(G), ambang: ambang(G), sheetUrl: 'sheet.html' })); }],

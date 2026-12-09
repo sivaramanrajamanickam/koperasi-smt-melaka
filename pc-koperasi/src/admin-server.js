@@ -5,7 +5,7 @@ const path = require('node:path');
 const express = require('express');
 const QRCode = require('qrcode');
 const cfg = require('./config');
-const { db, tx, now, audit, getMeta } = require('./db');
+const { db, tx, now, audit, getMeta, setMeta } = require('./db');
 const sync = require('./sync');
 const auth = require('./auth');
 const duitnow = require('./duitnow');
@@ -109,11 +109,28 @@ function createAdminApp() {
   /* ---------- Pesanan ---------- */
   app.get('/api/orders', wrap(req => {
     need(req);
-    const status = String(req.query.status || ''), like = '%' + String(req.query.q || '').trim() + '%';
-    const rows = db.prepare(`SELECT * FROM pesanan WHERE (? = '' OR status = ?)
-      AND (? = '%%' OR id LIKE ? OR nama LIKE ? OR emel LIKE ? OR kelas LIKE ? OR rujukan_bank LIKE ?)
-      ORDER BY masa DESC LIMIT 500`).all(status, status, like, like, like, like, like, like);
+    const status = String(req.query.status || ''), emel = String(req.query.emel || '').trim().toLowerCase();
+    const like = '%' + String(req.query.q || '').trim() + '%';
+    const rows = db.prepare(`SELECT o.* FROM pesanan o LEFT JOIN pelajar p ON p.emel = o.emel
+      WHERE (? = '' OR o.status = ?) AND (? = '' OR o.emel = ?)
+      AND (? = '%%' OR o.id LIKE ? OR o.nama LIKE ? OR o.emel LIKE ? OR o.kelas LIKE ? OR o.rujukan_bank LIKE ?
+           OR p.no_kp LIKE ? OR p.pengguna LIKE ?)
+      ORDER BY o.masa DESC LIMIT 1000`).all(status, status, emel, emel, like, like, like, like, like, like, like, like);
     return { pesanan: rows.map(pesananLengkap) };
+  }));
+
+  /* Tetapan cetakan kelompok (slip setiap halaman A4) */
+  const SLIP_N = [1, 2, 3, 4, 6, 8, 9, 10, 12];
+  app.get('/api/print-settings', wrap(req => {
+    need(req);
+    const n = Number(getMeta('slip_per_halaman')) || 6;
+    return { slipPerHalaman: SLIP_N.includes(n) ? n : 6, pilihan: SLIP_N, sekolah: sekolah().nama || 'Koperasi Sekolah' };
+  }));
+  app.post('/api/print-settings', wrap(req => {
+    const a = need(req), n = Number(req.body.slipPerHalaman);
+    if (!SLIP_N.includes(n)) throw new UserError('Pilih ' + SLIP_N.join(', ') + ' slip setiap halaman');
+    setMeta('slip_per_halaman', n); audit(a, 'TETAPAN_CETAK', 'slip_per_halaman=' + n);
+    return { slipPerHalaman: n };
   }));
 
   app.get('/api/orders/:id/proof', (req, res) => {

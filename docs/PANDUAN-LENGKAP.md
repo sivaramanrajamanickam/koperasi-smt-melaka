@@ -183,6 +183,23 @@ Keselamatan:
 - Setiap perubahan direkod sebagai `WEB:emel guru` dan sampai ke PC dalam ±1 minit.
 - Buang emel dari `ADMIN_EMEL` apabila guru bertukar.
 
+## Cetak pesanan berkelompok (jimat kertas)
+
+PC koperasi → tab **Pesanan**:
+1. Cari pelajar dengan no. pesanan, nama, emel MOE, **nama pengguna** atau **No. KP**, atau tapis status/kelas. Tekan **nama pelajar** untuk papar semua pesanannya sahaja (dengan jumlah dibayar).
+2. Tanda pesanan (☑) atau **Pilih semua yang dipapar**.
+3. Pilih **Satu slip setiap pesanan** atau **Satu slip setiap pelajar (gabung)**, dan bilangan **slip / halaman A4** (1–12, lalai 6; disimpan sebagai tetapan, juga dalam tab Admin & Backup).
+4. **🖨 Cetak** → dalam tetingkap cetak pilih A4, skala 100%. Gunting ikut garisan putus-putus.
+
+Setiap slip: pelajar, kelas, emel/nama pengguna, No. KP (4 digit terakhir sahaja), barang dengan kotak tanda, jumlah, jumlah dibayar & disahkan, status, no. rujukan bank dan ruang tandatangan.
+
+## Panduan bergambar
+
+Folder `03-Panduan` mengandungi tiga PDF dengan gambar skrin bertanda nombor untuk setiap butang:
+- `Panduan-1-Portal-Pelajar.pdf`
+- `Panduan-2-Portal-Admin-PC.pdf`
+- `Panduan-3-Portal-Admin-Telefon.pdf`
+
 ## Di mana data disimpan
 
 | Data | Google Sheet (akaun pemilik) | Google Drive `Koperasi-Sync` | PC koperasi (`C:\Koperasi\pc-koperasi\data`) |

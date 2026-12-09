@@ -98,11 +98,22 @@
         <option value="DIBUNGKUS">Dibungkus</option><option value="DIAMBIL">Diambil</option>
         <option value="DITOLAK">Ditolak</option><option value="BATAL">Batal</option>
       </select>
-      <input id="fCari" placeholder="Cari ID / nama / emel / kelas / no. rujukan bank" style="flex:1;min-width:220px" oninput="clearTimeout(window._c);window._c=setTimeout(muatPesanan,300)">
-      <button class="b b-k" onclick="muatSemua()">↻</button>
+      <input id="fCari" placeholder="Cari no. pesanan / nama / emel MOE / nama pengguna / No. KP / kelas / no. rujukan bank" style="flex:1;min-width:220px" oninput="FEMEL='';clearTimeout(window._c);window._c=setTimeout(muatPesanan,300)">
+      <button class="b b-k" onclick="muatSemua()" title="Muat semula">↻</button>
+    </div>
+    <div id="fPelajarBar" class="row hidden" style="margin-bottom:8px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:6px 10px"></div>
+    <div class="row" id="barCetak" style="margin-bottom:10px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px">
+      <b id="bilPilih">0 dipilih</b>
+      <button class="b b-k" onclick="pilihSemua(true)">☑ Pilih semua yang dipapar</button>
+      <button class="b b-k" onclick="pilihSemua(false)">☐ Kosongkan</button>
+      <span class="muted" style="margin-left:auto">Susun:</span>
+      <select id="cMod" title="Satu slip untuk setiap pesanan, atau gabung semua pesanan seorang pelajar dalam satu slip">
+        <option value="pesanan">Satu slip setiap pesanan</option><option value="pelajar">Satu slip setiap pelajar (gabung)</option></select>
+      <select id="cN" onchange="simpanN(this.value)" title="Bilangan slip pada setiap halaman A4 (disimpan sebagai tetapan)"></select>
+      <button class="b b-o" id="btnCetak" onclick="cetakKelompok()">🖨 Cetak dipilih</button>
     </div>
     <div style="overflow:auto;max-height:70vh"><table>
-      <thead><tr><th>Pesanan</th><th>Pelajar</th><th>Item</th><th>Bayaran</th><th>Status</th><th>Tindakan</th></tr></thead>
+      <thead><tr><th style="width:28px"><input type="checkbox" id="pilihKepala" title="Pilih semua" onchange="pilihSemua(this.checked)"></th><th>Pesanan</th><th>Pelajar</th><th>Item</th><th>Bayaran</th><th>Status</th><th>Tindakan</th></tr></thead>
       <tbody id="tbPesanan"></tbody></table></div>
   </section>
 
@@ -203,7 +214,11 @@
         <p class="muted">Bila admin bertukar: tambah admin baru, kemudian nyahaktifkan admin lama. Jika semua kata laluan hilang, jalankan <code>npm run reset-admin -- nama katalaluan</code> pada PC ini.</p>
       </div>
       <div>
-        <h4 style="margin-top:0">Backup & eksport</h4>
+        <h4 style="margin-top:0">Tetapan cetakan</h4>
+        <label>Slip pesanan setiap halaman A4 (cetak berkelompok)</label>
+        <select id="tN" onchange="simpanN(this.value)"></select>
+        <p class="muted">Lalai 6. Lebih banyak slip = jimat kertas tetapi tulisan lebih kecil. Jika item terlalu banyak untuk satu slip, baki ditanda "+ baris lagi".</p>
+        <h4>Backup & eksport</h4>
         <p class="muted">Backup automatik dibuat setiap hari dalam folder <code>data/backup</code> (30 hari terakhir). Salin folder <code>data</code> ke pemacu luaran secara berkala.</p>
         <button class="b b-o" onclick="backup()">Buat backup sekarang</button>
         <p>Eksport Excel (CSV):</p>
@@ -349,17 +364,20 @@ async function muatSemua() {
   ['lnkSheet1', 'lnkSheet2'].forEach(i => $(i).href = s.sheetUrl || '#');
   $('tbAlert').innerHTML = d.alert.map(a => `<tr><td>${tarikh(a.masa)}</td><td>${esc(a.nama)}<div class="muted">${esc(a.sku)}</div></td><td><b>${a.stok}</b></td><td>${esc(a.jenis)}</td>
     <td><button class="b b-h" onclick="restock('${esc(a.sku)}')">Tambah stok</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Tiada alert. Semua stok mencukupi 👍</td></tr>';
-  muatPesanan(); muatStok();
+  muatPesanan(); muatStok(); muatCetak();
 }
 
 /* ---------- Pesanan ---------- */
 async function muatPesanan() {
-  const r = await api(`/api/orders?status=${encodeURIComponent($('fStatus').value)}&q=${encodeURIComponent($('fCari').value)}`);
+  const r = await api(`/api/orders?status=${encodeURIComponent($('fStatus').value)}&q=${encodeURIComponent(FEMEL ? '' : $('fCari').value)}&emel=${encodeURIComponent(FEMEL)}`);
   if (!r.ok) return; PESANAN = r.pesanan;
+  const ada = new Set(PESANAN.map(o => o.id)); [...DIPILIH].forEach(id => { if (!ada.has(id)) DIPILIH.delete(id); });
+  barPelajar();
   $('tbPesanan').innerHTML = PESANAN.map(o => `<tr>
+    <td><input type="checkbox" class="pilih" data-id="${esc(o.id)}" ${DIPILIH.has(o.id) ? 'checked' : ''} onchange="pilih('${esc(o.id)}', this.checked)"></td>
     <td><b>${esc(o.id)}</b><div class="muted">${tarikh(o.masa)}</div></td>
-    <td>${esc(o.nama)} ${o.pelajar ? '<span title="Ada dalam pangkalan data PC">✓</span>' : '<span class="st st-MENUNGGU_BAYARAN" title="Tiada dalam pangkalan data pelajar PC">baru</span>'}
-      <div class="muted">${esc(o.kelas)}<br>${esc(o.emel)}<br>${esc(o.penjaga)} · ${esc(o.telefon)}</div></td>
+    <td><a href="#" onclick="tapisPelajar('${esc(o.emel)}');return false" title="Papar semua pesanan pelajar ini">${esc(o.nama)}</a> ${o.pelajar ? '<span title="Ada dalam pangkalan data PC">✓</span>' : '<span class="st st-MENUNGGU_BAYARAN" title="Tiada dalam pangkalan data pelajar PC">baru</span>'}
+      <div class="muted">${esc(o.kelas)}<br>${esc(o.emel)}${o.pelajar && o.pelajar.pengguna ? '<br>👤 ' + esc(o.pelajar.pengguna) : ''}<br>${esc(o.penjaga)} · ${esc(o.telefon)}</div></td>
     <td style="font-size:12.5px">${o.item.slice(0, 5).map(i => `${i.qty}× ${esc(i.nama)}${varian(i) ? ' <b>' + esc(varian(i)) + '</b>' : ''}${i.pratempah ? ' <span class="st st-MENUNGGU_BAYARAN">pratempah ' + i.pratempah + '</span>' : ''}`).join('<br>')}
       ${o.item.length > 5 ? `<br><a href="/slip/${esc(o.id)}" target="_blank">+ ${o.item.length - 5} item lagi</a>` : ''}</td>
     <td><b>${RM(o.jumlah)}</b><div class="muted">${o.rujukan_bank ? 'Ruj: ' + esc(o.rujukan_bank) : 'Belum bayar'}${o.masa_bayar ? '<br>' + esc(o.masa_bayar.replace('T', ' ')) : ''}</div>
@@ -367,7 +385,94 @@ async function muatPesanan() {
     <td><span class="st st-${o.status}">${LABEL[o.status]}</span>${o.statusMenunggu.length ? `<div class="pend">⏳ → ${o.statusMenunggu.map(x => LABEL[x]).join(', ')} (menunggu segerak)</div>` : ''}
       ${o.catatan ? `<div class="muted">${esc(o.catatan)}</div>` : ''}<div class="muted">${esc(o.dikemaskini_oleh)}</div></td>
     <td>${o.statusMenunggu.length ? '' : butang(o)}<a href="/slip/${esc(o.id)}" target="_blank"><button class="b b-k">🖨 Slip</button></a></td></tr>`).join('')
-    || '<tr><td colspan="6" class="muted">Tiada pesanan.</td></tr>';
+    || '<tr><td colspan="7" class="muted">Tiada pesanan.</td></tr>';
+  kemasPilih();
+}
+/* ---------- Pilih & cetak pesanan berkelompok ---------- */
+const DIPILIH = new Set(); let FEMEL = '', CETAK = { slipPerHalaman: 6, pilihan: [1, 2, 3, 4, 6, 8, 9, 10, 12], sekolah: '' };
+function pilih(id, on) { on ? DIPILIH.add(id) : DIPILIH.delete(id); kemasPilih(); }
+function pilihSemua(on) { PESANAN.forEach(o => on ? DIPILIH.add(o.id) : DIPILIH.delete(o.id)); document.querySelectorAll('.pilih').forEach(c => c.checked = on); kemasPilih(); }
+function kemasPilih() {
+  $('bilPilih').textContent = DIPILIH.size + ' dipilih';
+  $('btnCetak').textContent = DIPILIH.size ? `🖨 Cetak ${DIPILIH.size} dipilih` : '🖨 Cetak semua yang dipapar';
+  const k = $('pilihKepala'); if (k) k.checked = PESANAN.length > 0 && PESANAN.every(o => DIPILIH.has(o.id));
+}
+function tapisPelajar(emel) { FEMEL = emel; muatPesanan(); }
+function barPelajar() {
+  const b = $('fPelajarBar'); b.classList.toggle('hidden', !FEMEL);
+  if (!FEMEL) return;
+  const o = PESANAN[0] || {}, p = o.pelajar || {};
+  const dibayar = PESANAN.filter(x => ['DISAHKAN', 'DIBUNGKUS', 'DIAMBIL'].includes(x.status)).reduce((a, x) => a + x.jumlah, 0);
+  b.innerHTML = `<b>👤 ${esc(o.nama || FEMEL)}</b><span class="muted">${esc(o.kelas || '')} · ${esc(FEMEL)}${p.pengguna ? ' · ' + esc(p.pengguna) : ''}</span>
+    <span>${PESANAN.length} pesanan · dibayar & disahkan <b>${RM(dibayar)}</b></span>
+    <button class="b b-k" style="margin-left:auto" onclick="FEMEL='';muatPesanan()">✕ Papar semua pelajar</button>`;
+}
+async function muatCetak() {
+  const r = await api('/api/print-settings'); if (!r.ok) return;
+  CETAK = r; $('cN').innerHTML = r.pilihan.map(n => `<option value="${n}" ${n === r.slipPerHalaman ? 'selected' : ''}>${n} slip / halaman A4</option>`).join('');
+  if ($('tN')) $('tN').innerHTML = $('cN').innerHTML;
+}
+async function simpanN(n) {
+  const r = await api('/api/print-settings', { method: 'POST', body: { slipPerHalaman: Number(n) } });
+  if (r.ok) { CETAK.slipPerHalaman = r.slipPerHalaman; $('cN').value = $('tN').value = String(r.slipPerHalaman); toast(`Tetapan disimpan: ${r.slipPerHalaman} slip setiap halaman.`); }
+}
+const SUSUN_GRID = { 1: [1, 1], 2: [1, 2], 3: [1, 3], 4: [2, 2], 6: [2, 3], 8: [2, 4], 9: [3, 3], 10: [2, 5], 12: [3, 4] };
+const DIBAYAR = ['DISAHKAN', 'DIBUNGKUS', 'DIAMBIL'];
+function kpTersembunyi(kp) { kp = String(kp || '').replace(/\D/g, ''); return kp.length >= 4 ? '••••••••' + kp.slice(-4) : ''; }
+function slipKecil(kump) {
+  const o = kump[0], p = o.pelajar || {}, gabung = kump.length > 1 || $('cMod').value === 'pelajar';
+  const baris = kump.map(x => (gabung ? `<tr class="sub"><td colspan="3"><b>${esc(x.id)}</b> · ${tarikh(x.masa)} · ${esc(LABEL[x.status] || x.status)}${x.rujukan_bank ? ' · Ruj: ' + esc(x.rujukan_bank) : ''}</td><td class="r">${RM(x.jumlah)}</td></tr>` : '') +
+    x.item.map(i => `<tr class="it"><td class="c">☐</td><td>${esc(i.nama)}${varian(i) ? ' <b>(' + esc(varian(i)) + ')</b>' : ''}${i.pratempah ? ' <i>[pratempah ' + i.pratempah + ']</i>' : ''}</td><td class="c">${i.qty}</td><td class="r">${RM(i.harga * i.qty)}</td></tr>`).join('')).join('');
+  const jum = kump.reduce((a, x) => a + x.jumlah, 0), bayar = kump.filter(x => DIBAYAR.includes(x.status)).reduce((a, x) => a + x.jumlah, 0);
+  const st = gabung ? `${kump.length} pesanan` : esc(LABEL[o.status] || o.status);
+  return `<div class="slip"><div class="in">
+    <div class="hd"><div><b>${esc(CETAK.sekolah)}</b><br><span>SLIP PESANAN${gabung ? ' (GABUNG)' : ''}</span></div>
+      <div class="r"><b>${gabung ? '' : esc(o.id)}</b><br>${gabung ? '' : tarikh(o.masa)}</div></div>
+    <div class="pl"><b>${esc(o.nama)}</b> · ${esc((p.kelas) || o.kelas)}<br>${esc(o.emel)}${p.pengguna ? ' · 👤 ' + esc(p.pengguna) : ''}${p.no_kp ? ' · KP ' + kpTersembunyi(p.no_kp) : ''}</div>
+    <table><thead><tr><th class="c">✓</th><th>Item</th><th class="c">Kuan.</th><th class="r">RM</th></tr></thead><tbody>${baris}</tbody></table>
+    <div class="ft"><div class="tot"><span>JUMLAH ${RM(jum)}</span><span>Dibayar & disahkan: <b>${RM(bayar)}</b></span></div>
+      <div>${gabung ? '' : `Status: <b>${st}</b> · Ruj. bank: ${esc(o.rujukan_bank || '-')}${o.masa_bayar ? ' · ' + esc(String(o.masa_bayar).replace('T', ' ')) : ''}`}</div>
+      <div class="tt">Dibungkus: ____________ &nbsp; Diterima: ____________</div></div>
+  </div></div>`;
+}
+function cetakKelompok() {
+  const dipilih = DIPILIH.size ? PESANAN.filter(o => DIPILIH.has(o.id)) : PESANAN;
+  if (!dipilih.length) return toast('Tiada pesanan untuk dicetak.');
+  const n = Number($('cN').value) || CETAK.slipPerHalaman, [c, rw] = SUSUN_GRID[n] || [2, 3];
+  let kump;
+  if ($('cMod').value === 'pelajar') {
+    const m = new Map(); dipilih.forEach(o => { if (!m.has(o.emel)) m.set(o.emel, []); m.get(o.emel).push(o); });
+    kump = [...m.values()].sort((a, b) => (a[0].kelas + a[0].nama).localeCompare(b[0].kelas + b[0].nama));
+  } else kump = dipilih.slice().sort((a, b) => (a.kelas + a.nama + a.id).localeCompare(b.kelas + b.nama + b.id)).map(o => [o]);
+  const hal = []; for (let i = 0; i < kump.length; i += n) hal.push(kump.slice(i, i + n));
+  const fs = n <= 2 ? 11 : n <= 4 ? 9.5 : n <= 6 ? 8.5 : n <= 10 ? 7.5 : 7;
+  const html = `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><title>Cetak ${kump.length} slip (${n}/halaman)</title><style>
+@page{size:A4;margin:7mm}*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;font-size:${fs}pt;color:#111}
+.bar{position:sticky;top:0;background:#1e2235;color:#fff;padding:8px 12px;display:flex;gap:10px;align-items:center;font-size:13px;z-index:2}.bar button{font-size:14px;padding:6px 14px}
+.hal{width:196mm;height:283mm;margin:0 auto;display:grid;grid-template-columns:repeat(${c},1fr);grid-template-rows:repeat(${rw},1fr);gap:0;page-break-after:always;break-after:page}
+.hal:last-child{page-break-after:auto;break-after:auto}
+.slip{border:1px dashed #9ca3af;padding:2.2mm;overflow:hidden;position:relative}.in{height:100%;display:flex;flex-direction:column;overflow:hidden}
+.hd{display:flex;justify-content:space-between;border-bottom:1.5px solid #ee5a24;padding-bottom:1mm;margin-bottom:1mm;line-height:1.2}.hd span{font-size:.85em;color:#555}
+.pl{line-height:1.25;margin-bottom:1mm}table{width:100%;border-collapse:collapse}td,th{padding:.3mm .8mm;border-bottom:.5px solid #e5e7eb;vertical-align:top;line-height:1.2}
+th{background:#f3f4f6;text-align:left;font-size:.9em}.c{text-align:center;width:2.2em}.r{text-align:right;white-space:nowrap}tr.sub td{background:#fff7ed;font-size:.92em}
+.tbl{flex:1;overflow:hidden}.ft{margin-top:auto;border-top:1px solid #111;padding-top:.8mm;line-height:1.3}.tot{display:flex;justify-content:space-between;font-weight:700}.tt{margin-top:1.2mm;color:#333}
+.lagi td{font-style:italic;color:#b45309}
+@media screen{body{background:#e5e7eb}.hal{background:#fff;margin:10px auto;box-shadow:0 1px 4px #0003}}@media print{.bar{display:none}}
+</style></head><body><div class="bar"><b>${kump.length} slip · ${hal.length} halaman · ${n} slip/halaman A4</b><button onclick="print()">🖨 Cetak</button><span>Tip: dalam tetingkap cetak pilih saiz A4, skala 100% (Actual size), margin Default.</span></div>
+${hal.map(h => `<div class="hal">${h.map(slipKecil).join('')}</div>`).join('')}
+<script>
+document.querySelectorAll('.in').forEach(function (s) {
+  var tb = s.querySelector('tbody'), rows = [].slice.call(tb.querySelectorAll('tr')), buang = 0, f = ${fs};
+  var lebih = function () { return s.scrollHeight > s.clientHeight + 1; };
+  while (lebih() && f > 6) { f -= 0.5; s.style.fontSize = f + 'pt'; }
+  if (!lebih()) return;
+  var t = document.createElement('tr'); t.className = 'lagi'; t.innerHTML = '<td colspan="4"></td>'; tb.appendChild(t);
+  while (lebih() && tb.rows.length > 2) { tb.deleteRow(tb.rows.length - 2); buang++; t.cells[0].textContent = '+ ' + buang + ' baris lagi: lihat slip penuh'; }
+});
+<\/script></body></html>`;
+  const w = window.open('', '_blank');
+  if (!w) return toast('Pelayar menyekat tetingkap baharu. Benarkan pop-up untuk portal ini.');
+  w.document.write(html); w.document.close();
 }
 function butang(o) {
   const id = esc(o.id);

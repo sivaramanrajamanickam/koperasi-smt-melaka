@@ -43,6 +43,8 @@ Sistem jualan keperluan sekolah & asrama untuk Koperasi SMT Melaka (Sesi 2026).
 - **Sejarah penuh**: semua pesanan termasuk yang ditolak/batal (dengan sebab), dan senarai hajat.
 - **Mesej**: satu thread pelajar ↔ koperasi (teks + gambar); admin balas dan boleh padam sejarah seorang pelajar atau semua.
 - **Graduasi / padam pelajar** (portal admin): pilih kelas/tingkatan/pelajar → arkib di PC dahulu → padam profil, pesanan, slip, hajat, mesej & akaun dari Google dan PC; dilog dalam audit.
+- **Cetak pesanan berkelompok** (portal admin PC): cari ikut nama pengguna / No. KP / emel, tanda pesanan, cetak 1–12 slip setiap A4 (lalai 6), satu slip setiap pesanan atau gabung setiap pelajar.
+- **Panduan bergambar**: [pelajar](docs/panduan-bergambar/Panduan-1-Portal-Pelajar.pdf), [admin PC](docs/panduan-bergambar/Panduan-2-Portal-Admin-PC.pdf), [admin telefon](docs/panduan-bergambar/Panduan-3-Portal-Admin-Telefon.pdf).
 - **Portal admin telefon** (`<URL portal>?admin=1`, hanya emel dalam `ADMIN_EMEL`): semak slip & sahkan/tolak, tukar status pesanan, balas mesej, tambah stok. No. KP, eksport & backup kekal di PC.
 - **Log masuk kata laluan (pilihan, mati secara lalai)**: akaun dicipta admin sahaja, dipautkan kepada emel MOE; hash PBKDF2-SHA256, had cubaan, sesi 6 jam. Perlu deployment kedua "Anyone" — lihat `docs/PANDUAN-LENGKAP.md` Bahagian F3.
 
