@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google Sheet (demo) — Koperasi SMT Melaka</title>
+<style>
+body{margin:0;font:13px Arial,sans-serif;background:#f8f9fa;color:#202124}
+.top{background:#0f9d58;color:#fff;padding:8px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.top a{color:#fff}.note{background:#fff8e1;padding:6px 14px;border-bottom:1px solid #eee}
+.wrap{overflow:auto;height:calc(100vh - 120px);background:#fff}
+table{border-collapse:collapse;font-size:12px}th,td{border:1px solid #e0e0e0;padding:3px 6px;white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
+th.rn,td.rn{background:#f1f3f4;color:#5f6368;text-align:center;position:sticky;left:0}
+tr:first-child td{font-weight:bold;background:#e8f0fe;position:sticky;top:0}
+td.low{background:#fce8e6;color:#c5221f;font-weight:bold}
+.tabs{display:flex;gap:2px;background:#f1f3f4;padding:4px 8px;border-top:1px solid #ddd;position:fixed;bottom:0;left:0;right:0}
+.tabs button{border:0;background:none;padding:6px 14px;cursor:pointer;font:13px Arial}.tabs button.on{background:#fff;color:#188038;font-weight:bold;border-bottom:2px solid #188038}
+</style></head><body>
+<div class="top"><b>📗 Koperasi SMT Melaka — Pangkalan Data (DEMO)</b>
+<a href="index.html">Utama</a><a href="student.html" target="kop-pelajar">Portal pelajar →</a><a href="admin.html" target="kop-admin">Portal admin →</a>
+<label style="margin-left:auto"><input type="checkbox" id="auto" checked> Segar semula automatik</label></div>
+<div class="note">Paparan baca sahaja yang meniru Google Sheet sebenar. Dalam sistem sebenar, guru boleh tukar <b>Stok</b>, <b>Harga</b> dan <b>Aktif</b> terus dalam tab Stok. Sel merah = stok ≤ ambang (Habis Dijual).</div>
+<div class="wrap"><table id="t"></table></div>
+<div class="tabs" id="tabs"></div>
+<script src="engine.js"></script>
+<script>
+const TABS=['Stok','Pesanan','Pelajar','LogStok','Alert','Tetapan'];let tab=new URLSearchParams(location.search).get('tab')||'Stok';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=v=>v instanceof Date?v.toLocaleString('ms-MY'):v;
+function col(n){let s='';n++;while(n){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
+function draw(){
+  KopDemo.load();const S=KopDemo.S;if(!S)return;
+  document.getElementById('tabs').innerHTML=TABS.filter(t=>S.sheets[t]).map(t=>`<button class="${t===tab?'on':''}" onclick="tab='${t}';draw()">${t} (${Math.max(0,S.sheets[t].length-1)})</button>`).join('');
+  const rows=S.sheets[tab]||[],w=Math.max(1,...rows.map(r=>r.length));
+  const h=rows[0]||[],iStok=h.indexOf('Stok'),iJejak=h.indexOf('JejakStok');
+  const amb=Number(((S.sheets.Tetapan||[]).find(r=>r[0]==='AMBANG_HABIS')||[])[1]??2);
+  let html='<tr><th class="rn"></th>'+Array.from({length:w},(_,j)=>`<th class="rn">${col(j)}</th>`).join('')+'</tr>';
+  rows.forEach((r,i)=>{html+=`<tr><td class="rn">${i+1}</td>`+Array.from({length:w},(_,j)=>{const v=r[j]??'';
+    const low=tab==='Stok'&&i>0&&j===iStok&&r[iJejak]==='YA'&&Number(v)<=amb;
+    return `<td class="${low?'low':''}" title="${esc(fmt(v))}">${esc(fmt(v))}</td>`}).join('')+'</tr>'});
+  document.getElementById('t').innerHTML=html;
+}
+KopDemo.init().then(draw);
+addEventListener('storage',e=>{if(e.key==='kopdemo-v3')draw();});
+setInterval(()=>{if(document.getElementById('auto').checked)draw();},3000);
+</script></body></html>

@@ -5,3 +5,4 @@ pc-koperasi/.env
 *.db
 *.db-wal
 *.db-shm
+_site

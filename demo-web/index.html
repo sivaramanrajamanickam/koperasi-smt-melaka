@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo Sistem Koperasi SMT Melaka</title>
+<style>body{font:15px system-ui,sans-serif;max-width:860px;margin:30px auto;padding:0 16px;color:#1f2937}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:20px 0}
+.c{border:1px solid #e5e7eb;border-radius:12px;padding:16px;text-decoration:none;color:inherit;display:block}.c:hover{border-color:#ee5a24;box-shadow:0 2px 10px #0001}
+.c h3{margin:0 0 6px;color:#ee5a24}ol li{margin:6px 0}button{padding:8px 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer}
+.w{background:#fff7ed;border:1px solid #fed7aa;padding:10px 14px;border-radius:10px}</style></head><body>
+<h1>Demo Sistem Koperasi SM Teknik Melaka</h1>
+<p class="w">Ini <b>demo dengan data rekaan</b>. Semuanya berjalan dalam pelayar anda sahaja (tiada pelayan, tiada data sebenar). Buka ketiga-tiga pautan dalam tab berasingan: perubahan di satu tab muncul di tab lain.</p>
+<div class="g">
+<a class="c" href="student.html" target="kop-pelajar"><h3>1. Portal Pelajar</h3>Pelajar pilih barang, bayar melalui pindahan bank / QR, dan muat naik resit. Pilih akaun pelajar demo di jalur atas.</a>
+<a class="c" href="admin.html" target="kop-admin"><h3>2. Portal Admin (PC)</h3>Semak resit, sahkan, bungkus, cetak slip, tambah stok, senarai pelajar. Log masuk: <b>demo / demo1234</b>.</a>
+<a class="c" href="sheet.html" target="kop-sheet"><h3>3. Google Sheet</h3>Pangkalan data stok, pesanan dan alert yang dikongsi oleh kedua-dua portal.</a>
+</div>
+<h3>Cuba ini</h3>
+<ol><li>Di <b>Portal Pelajar</b>, pilih barang dan buat pesanan. Lihat tab <b>Stok</b> di Sheet berkurang.</li>
+<li>Muat naik apa-apa gambar sebagai resit. Pesanan jadi <i>BAYARAN_DIHANTAR</i>.</li>
+<li>Di <b>Portal Admin</b>, buka pesanan itu, lihat resit dan tekan <i>Sahkan</i>, kemudian <i>Dibungkus</i> dan cetak slip.</li>
+<li>Tambah stok di tab Stok admin. Barang yang stoknya ≤ 2 dipaparkan "Habis Dijual" kepada pelajar dan muncul di Alert.</li></ol>
+<p><button onclick="KopDemo.reset().then(()=>alert('Demo diset semula ke data asal.'))">Set semula demo</button></p>
+<p style="color:#6b7280;font-size:13px">Dalam sistem sebenar: portal pelajar = Google Apps Script (log masuk akaun DELIMa), stok dalam Google Sheet, portal admin berjalan dalam PC koperasi dan disegerakkan melalui folder Google Drive. Kod: <a href="https://github.com/sivaramanrajamanickam/koperasi-smt-melaka">GitHub</a>.</p>
+<script src="engine.js"></script></body></html>

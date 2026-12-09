@@ -1,0 +1,20 @@
+// Bina laman demo GitHub Pages ke _site/ (node demo-web/build.js)
+const fs = require('fs'), path = require('path');
+const R = path.join(__dirname, '..'), OUT = path.join(R, '_site');
+const rd = p => fs.readFileSync(path.join(R, p), 'utf8');
+fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(path.join(OUT, 'gas'), { recursive: true });
+const tag = f => `<script src="${f}"></script>`;
+let pel = rd('apps-script/Pelajar.html');
+pel = pel.replace(/<\?!=\s*HtmlService\.createHtmlOutputFromFile\('QRLib'\)\.getContent\(\);\s*\?>/, () => rd('apps-script/QRLib.html'));
+if (/<\?/.test(pel)) throw new Error('Scriptlet GAS tidak diganti dalam Pelajar.html');
+pel = pel.replace('<head>', () => '<head>\n' + tag('engine.js') + tag('student-shim.js'));
+fs.writeFileSync(path.join(OUT, 'student.html'), pel);
+let adm = rd('pc-koperasi/public-admin/index.html');
+const qr = rd('apps-script/QRLib.html');
+adm = adm.replace('<script>', () => qr + '\n' + tag('engine.js') + tag('admin-shim.js') + '\n<script>');
+fs.writeFileSync(path.join(OUT, 'admin.html'), adm);
+for (const f of ['engine.js', 'student-shim.js', 'admin-shim.js', 'sheet.html', 'index.html']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, f));
+fs.copyFileSync(path.join(R, 'apps-script/Code.gs'), path.join(OUT, 'gas/Code.gs'));
+fs.copyFileSync(path.join(R, 'apps-script/Seed.gs'), path.join(OUT, 'gas/Seed.gs'));
+fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
+console.log('Siap:', fs.readdirSync(OUT).join(', '));

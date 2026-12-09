@@ -44,6 +44,17 @@ Sistem jualan keperluan sekolah & asrama untuk Koperasi SMT Melaka (Sesi 2026).
 | `pc-koperasi/` | Portal admin PC (Node.js 22+, SQLite terbina dalam). `npm start` untuk sebenar, `npm run demo` untuk demo, `npm test` untuk ujian |
 | `docs/` | [Panduan pasang](docs/PANDUAN-PASANG.md), [Demo langkah demi langkah](docs/DEMO.md), gambar skrin, contoh CSV pelajar |
 
+## Demo dalam talian (tanpa pasang apa-apa)
+
+Buka dalam pelayar. Data rekaan sahaja, disimpan dalam pelayar anda, dan dikongsi antara tiga tab:
+
+- Halaman utama: https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/
+- Portal pelajar: https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/student.html
+- Portal admin (log masuk `demo` / `demo1234`): https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/admin.html
+- Google Sheet (paparan): https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/sheet.html
+
+Demo ini menjalankan kod `apps-script/Code.gs` yang sebenar dalam pelayar (folder `demo-web/`), dan dibina semula setiap kali `main` dikemas kini.
+
 ## Cuba demo (5 minit)
 
 ```bash

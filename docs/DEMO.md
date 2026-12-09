@@ -3,6 +3,17 @@
 Demo menjalankan **kod sebenar** sistem (portal pelajar Apps Script, portal admin PC dan logik segerak) dalam satu komputer.
 "Google" disimulasikan: tiada akaun Google diperlukan. Semua data ialah **rekaan**.
 
+## Demo dalam talian (tanpa pasang apa-apa)
+
+Buka dalam pelayar. Data rekaan sahaja, disimpan dalam pelayar anda, dan dikongsi antara tiga tab:
+
+- Halaman utama: https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/
+- Portal pelajar: https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/student.html
+- Portal admin (log masuk `demo` / `demo1234`): https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/admin.html
+- Google Sheet (paparan): https://sivaramanrajamanickam.github.io/koperasi-smt-melaka/sheet.html
+
+Demo ini menjalankan kod `apps-script/Code.gs` yang sebenar dalam pelayar (folder `demo-web/`), dan dibina semula setiap kali `main` dikemas kini.
+
 ## Mula
 
 Perlu [Node.js 22 atau lebih baharu](https://nodejs.org).

@@ -302,7 +302,7 @@ async function tolak(id) {
 }
 function lihat(id) {
   const o = PESANAN.find(x => x.id === id);
-  const pdf = /\.pdf$/i.test(o.resit_fail || ''), url = `/api/orders/${encodeURIComponent(id)}/proof?t=${Date.now()}`;
+  const pdf = /\.pdf$/i.test(o.resit_fail || ''), url = window.KOP_URL_BUKTI ? window.KOP_URL_BUKTI(id) : `/api/orders/${encodeURIComponent(id)}/proof?t=${Date.now()}`;
   $('mPesananIsi').innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(o.id)} — ${esc(o.nama)} (${esc(o.kelas)})</h3><button class="b b-k" onclick="tutup('mPesanan')">✕</button></div>
     <div class="g2" style="margin-top:10px">
       <div>${pdf ? `<iframe src="${url}" style="width:100%;height:65vh;border:1px solid #e5e7eb;border-radius:10px"></iframe>` : `<a href="${url}" target="_blank"><img class="proof" src="${url}" alt="Slip belum dimuat turun"></a>`}</div>
